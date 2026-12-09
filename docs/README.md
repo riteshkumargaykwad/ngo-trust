@@ -1,4 +1,4 @@
-# Documentation Index
+﻿# Documentation Index
 
 ## Phase 1: Requirements (SRS v1.0-draft)
 | Doc | Purpose |
@@ -20,5 +20,17 @@
 | [design/ui-style-guide.md](design/ui-style-guide.md) | Tokens and components that keep the UI consistent |
 | [design/phase-tasks-and-acceptance-criteria.md](design/phase-tasks-and-acceptance-criteria.md) | Tasks and acceptance criteria for all phases |
 
+## Phase 2: System design
+| Doc | Purpose |
+|---|---|
+| [uml/er.md](uml/er.md) | ER diagram of the 19 tables, integrity rules, index plan |
+| [uml/state-diagrams.md](uml/state-diagrams.md) | NGO, campaign, milestone, donation and allocation state machines |
+| [uml/component-deployment.md](uml/component-deployment.md) | Component diagram and the dev and production deployment diagrams |
+| [api/openapi.yaml](api/openapi.yaml) | OpenAPI 3 spec: 57 endpoints |
+| [design/architecture-decisions.md](design/architecture-decisions.md) | Decision log (ADR) and API conventions |
+| [design/wireframes.md](design/wireframes.md) | Wireframes of the 6 core screens at 3 breakpoints |
+| [test-reports/phase-2.md](test-reports/phase-2.md) | Phase 2 results, evidence and open items |
+
+Code delivered in Phase 2: SQL migration ackend/migrations/000001_init_schema.*, Go API core (config, database, middleware, response envelope, /healthz, GET /api/v1/categories), React shell with the design system page (/design), Docker Compose and CI.
 ## Verification
-Run `python scripts/verify_phase1.py` to check the Phase 1 acceptance criteria and regenerate the traceability matrix.
+Run `python scripts/verify_phase1.py` (Phase 1, regenerates the traceability matrix) and `powershell -File scripts/verify_phase2_all.ps1` (everything in Phase 2).

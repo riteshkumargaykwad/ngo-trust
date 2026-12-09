@@ -1,0 +1,5 @@
+# Keep LF line endings everywhere so gofmt, shell and SQL files behave the same on Windows and Linux.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+

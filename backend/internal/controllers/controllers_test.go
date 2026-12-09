@@ -30,6 +30,10 @@ type fakeCategoryService struct {
 
 func (f fakeCategoryService) List(context.Context) ([]models.Category, error) { return f.cats, f.err }
 
+func (f fakeCategoryService) Create(context.Context, models.Actor, string) (*models.Category, error) {
+	return nil, f.err
+}
+
 func serve(h gin.HandlerFunc) *httptest.ResponseRecorder {
 	r := gin.New()
 	r.GET("/t", h)

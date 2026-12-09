@@ -1,4 +1,4 @@
-﻿# SRS 03: Non-Functional Requirements
+# SRS 03: Non-Functional Requirements
 
 Every NFR has a **measurable target** and a **verification method**.
 

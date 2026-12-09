@@ -13,23 +13,34 @@ import (
 )
 
 // Dependencies are the already-built controllers the router wires up.
-// Each phase adds fields here (auth, ngo, campaign, donation, ...).
+// Each phase adds fields here.
 type Dependencies struct {
 	Config   *config.Config
 	Logger   *slog.Logger
+	JWT      *utils.JWT
 	Health   *controllers.HealthController
+	Auth     *controllers.AuthController
+	User     *controllers.UserController
+	NGO      *controllers.NGOController
+	AdminNGO *controllers.AdminNGOController
 	Category *controllers.CategoryController
+	Campaign *controllers.CampaignController
+	File     *controllers.FileController
 }
 
 // New builds the Gin engine: global middleware, health check and the /api/v1 group.
+// Every route declares its access rule here, next to its path: public, Auth, or Auth + RequireRole.
 func New(d Dependencies) *gin.Engine {
 	if d.Config.Env != "development" {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
+	// Only trust X-Forwarded-For from proxies we were told about (rate limiting and audit use the IP).
+	_ = r.SetTrustedProxies(d.Config.TrustedProxies)
 	r.Use(
 		middleware.RequestID(),
+		middleware.ClientIP(),
 		middleware.Logger(d.Logger),
 		middleware.Recover(d.Logger),
 		middleware.SecurityHeaders(d.Config.IsProduction()),
@@ -39,7 +50,11 @@ func New(d Dependencies) *gin.Engine {
 	r.GET("/healthz", d.Health.Healthz)
 
 	api := r.Group("/api/v1")
+	registerAuthRoutes(api, d)
+	registerUserRoutes(api, d)
+	registerNGORoutes(api, d)
 	registerCampaignRoutes(api, d)
+	registerAdminRoutes(api, d)
 
 	r.NoRoute(func(c *gin.Context) {
 		responses.Error(c, utils.NotFound("That page or endpoint does not exist."))

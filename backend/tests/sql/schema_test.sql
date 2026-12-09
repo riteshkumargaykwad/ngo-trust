@@ -60,7 +60,11 @@ INSERT INTO ngos (id, owner_user_id, name, registration_no)
 VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'Helping Hands', 'REG-001');
 
 SELECT pg_temp.expect_fail('NGO registration_no unique',
-  $q$INSERT INTO ngos (owner_user_id,name,registration_no) VALUES ('00000000-0000-0000-0000-000000000002','Other','REG-001')$q$, 'unique constraint');
+  $q$INSERT INTO ngos (owner_user_id,name,registration_no) VALUES ('00000000-0000-0000-0000-000000000003','Other','REG-001')$q$, 'ngos_registration_no_key');
+SELECT pg_temp.expect_fail('one NGO per owner (migration 2)',
+  $q$INSERT INTO ngos (owner_user_id,name,registration_no) VALUES ('00000000-0000-0000-0000-000000000002','Second NGO','REG-777')$q$, 'ngos_owner_uq');
+SELECT pg_temp.expect_ok('users.last_failed_login_at exists (migration 2)',
+  $q$UPDATE users SET last_failed_login_at = now() WHERE id = '00000000-0000-0000-0000-000000000001'$q$);
 SELECT pg_temp.expect_fail('NGO rejected without reason',
   $q$UPDATE ngos SET status='rejected' WHERE id='10000000-0000-0000-0000-000000000001'$q$, 'ngos_reject_needs_reason');
 SELECT pg_temp.expect_ok('NGO rejected with reason',

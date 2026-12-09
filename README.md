@@ -13,7 +13,9 @@ Tracks the full journey of a donation: **Donation → Allocation → Milestone �
 
 ### Option A: Docker (everything in one command)
 ```bash
-cp .env.example .env            # optional: change the database password
+cp .env.example .env
+# edit .env: set JWT_SECRET to 32+ random characters (openssl rand -base64 48)
+#            optionally set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to create the first platform admin
 docker compose up --build
 ```
 | Service | URL |
@@ -22,7 +24,7 @@ docker compose up --build
 | API health | http://localhost:8080/healthz |
 | Mail catcher (Mailpit) | http://localhost:8025 |
 
-The API applies the database migrations automatically on start.
+The API applies the database migrations automatically on start. It refuses to start without `JWT_SECRET`.
 
 ### Option B: without Docker
 You need Go (version in `backend/go.mod`), Node 22 and PostgreSQL 15 or newer.
@@ -32,25 +34,37 @@ createdb trustngo
 
 # 2. API
 cd backend
-cp .env.example .env            # then export its values, or set DATABASE_URL yourself
-go run ./cmd/api                # http://localhost:8080
+cp .env.example .env     # set DATABASE_URL and JWT_SECRET (32+ chars); optionally SEED_ADMIN_*
+# load the variables into your shell (the API reads real environment variables), then:
+go run ./cmd/api         # http://localhost:8080
 
 # 3. web app (new terminal)
 cd frontend
 npm install
-npm run dev                     # http://localhost:5173 (proxies /api and /healthz to :8080)
+npm run dev              # http://localhost:5173 (proxies /api and /healthz to :8080)
 ```
 
+### Try the Phase 3 demo
+1. **Register** as an *NGO admin* at `/register`, then open **Dashboard**, **Register your NGO** and upload a PDF.
+2. Log in as the **platform admin** (the `SEED_ADMIN_*` account) and open **NGO review** to approve it.
+3. Back as the NGO admin, **New campaign**: basics, funding and tiers, optional cover image, review, **Publish**.
+4. Open the home page: the campaign is listed and can be searched, filtered, sorted and paged.
+
 ## Test it
+One command runs every automated check (Windows, no Docker needed; it starts a throwaway PostgreSQL):
+```powershell
+powershell -File scripts/verify_all.ps1
+```
 | What | Command |
 |---|---|
-| Backend unit tests | `cd backend && go vet ./... && go test ./...` |
-| Backend integration tests (needs `DATABASE_URL`) | `cd backend && go test -tags integration ./tests/integration/...` |
+| Backend: unit, database-backed service tests, HTTP integration tests, coverage gate (service layer at least 70%) | `powershell -File scripts/test_backend.ps1` |
+| Backend, quickly, without a database (database tests skip themselves) | `cd backend && go vet ./... && go test ./...` |
 | Frontend lint, tests, build | `cd frontend && npm run lint && npm test && npm run build` |
-| Database migration + constraint tests (Windows, no Docker) | `powershell -File scripts/test_db.ps1` |
-| Full stack end to end (Windows, no Docker) | `powershell -File scripts/test_e2e.ps1` |
+| Database migrations up/down/up and schema rules | `powershell -File scripts/test_db.ps1` |
+| Whole stack end to end (DB, API, web proxy, the demo flow above) | `powershell -File scripts/test_e2e.ps1` |
 | API spec and design-doc checks | `python scripts/verify_openapi.py` and `python scripts/verify_phase2.py` |
 | Requirements checks (Phase 1) | `python scripts/verify_phase1.py` |
 
+An API collection for Postman or Insomnia can be imported from `docs/api/openapi.yaml`.
 ## Workflow
 See [CONTRIBUTING.md](CONTRIBUTING.md): `main` ← `develop` ← `feature/*`, with Conventional Commits.

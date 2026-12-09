@@ -14,7 +14,11 @@
 | ADR-10 | **Plain SQL migrations** (`golang-migrate`) | Reviewable schema, reproducible, supports triggers | Files in `backend/migrations`; GORM `AutoMigrate` is **not** used |
 | ADR-11 | **One JSON envelope for all responses** | Frontend handles every call the same way | `{ success, data, meta, error }` |
 | ADR-12 | **Tailwind design tokens as the single source of UI style** | UI consistency | Tokens match [ui-style-guide.md](ui-style-guide.md) |
-
+| ADR-13 | **Access token in memory, refresh token in localStorage; refresh tokens rotate and reuse revokes the whole session** | A page script cannot read the short-lived access token from storage; a stolen refresh token stops working after the real user refreshes | A refresh in two browser tabs at the same moment can end the session (the user logs in again). The frontend shares one refresh request per tab |
+| ADR-14 | **Business-rule tests run against a real PostgreSQL**, not mocks | Triggers, constraints and transactions are part of the rules; mocks would hide bugs | Backend tests need `DATABASE_URL`; they skip themselves without it. CI provides it; `scripts/test_backend.ps1` starts a throwaway database locally |
+| ADR-15 | **Every state change writes its audit row in the same transaction** | An action can never succeed without its audit row (FR-7.1) | Services use `Transactor.Do`; a failing audit write rolls the action back |
+| ADR-16 | **Every route declares its access rule in the route file, and a test lists them all (RBAC matrix)** | A new route cannot be left open by accident | Adding a route without an entry in `tests/integration/rbac_test.go` fails the build |
+| ADR-17 | **File type is decided from the file's bytes, never from its name or header** | A renamed `.exe` must not be accepted (NFR-S4) | `utils.DetectUpload`; stored names are random |
 # API Conventions
 
 ## Base

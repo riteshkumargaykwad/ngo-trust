@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -16,6 +17,7 @@ import (
 	"github.com/trust-ngo/backend/internal/config"
 	"github.com/trust-ngo/backend/internal/controllers"
 	"github.com/trust-ngo/backend/internal/models"
+	"github.com/trust-ngo/backend/internal/utils"
 )
 
 type okPinger struct{ err error }
@@ -26,10 +28,15 @@ type catSvc struct{ cats []models.Category }
 
 func (c catSvc) List(context.Context) ([]models.Category, error) { return c.cats, nil }
 
+func (c catSvc) Create(context.Context, models.Actor, string) (*models.Category, error) {
+	return nil, nil
+}
+
 func newTestRouter(pingErr error) http.Handler {
-	cfg := &config.Config{Env: "test", AllowedOrigins: []string{"http://localhost:5173"}}
+	cfg := &config.Config{Env: "test", AllowedOrigins: []string{"http://localhost:5173"}, AuthRateLimitPerMin: 0}
 	return New(Dependencies{
 		Config:   cfg,
+		JWT:      utils.NewJWT("0123456789abcdef0123456789abcdef", time.Minute),
 		Logger:   slog.New(slog.NewJSONHandler(io.Discard, nil)),
 		Health:   controllers.NewHealthController(okPinger{err: pingErr}, "test"),
 		Category: controllers.NewCategoryController(catSvc{cats: []models.Category{{ID: uuid.New(), Name: "Education", Slug: "education"}}}),

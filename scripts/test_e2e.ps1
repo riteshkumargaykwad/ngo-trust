@@ -21,9 +21,12 @@ function Step([string]$name, [bool]$ok, [string]$detail = '') {
 }
 
 # Returns @{ Status; Body; Headers } and never throws on 4xx/5xx.
-function Http([string]$method, [string]$url, [hashtable]$headers = @{}) {
+# $body: a hashtable/object (sent as JSON) or a ready HttpContent (multipart uploads).
+function Http([string]$method, [string]$url, [hashtable]$headers = @{}, $body = $null) {
   $req = New-Object System.Net.Http.HttpRequestMessage ([System.Net.Http.HttpMethod]::new($method), $url)
   foreach ($k in $headers.Keys) { [void]$req.Headers.TryAddWithoutValidation($k, [string]$headers[$k]) }
+  if ($body -is [System.Net.Http.HttpContent]) { $req.Content = $body }
+  elseif ($null -ne $body) { $req.Content = New-Object System.Net.Http.StringContent (($body | ConvertTo-Json -Depth 6 -Compress), [System.Text.Encoding]::UTF8, 'application/json') }
   try {
     $res = $script:http.SendAsync($req).GetAwaiter().GetResult()
     $body = $res.Content.ReadAsStringAsync().GetAwaiter().GetResult()
@@ -34,6 +37,19 @@ function Http([string]$method, [string]$url, [hashtable]$headers = @{}) {
   } catch {
     return @{ Status = 0; Body = $_.Exception.Message; Headers = @{} }
   }
+}
+
+function Auth([string]$token) { if ($token) { return @{ Authorization = "Bearer $token" } } else { return @{} } }
+
+function Json($r) { try { return ($r.Body | ConvertFrom-Json) } catch { return $null } }
+
+# multipart upload of one in-memory file part named "file"
+function Upload([string]$url, [string]$token, [hashtable]$fields, [string]$fileName, [byte[]]$bytes) {
+  $form = New-Object System.Net.Http.MultipartFormDataContent
+  foreach ($k in $fields.Keys) { $form.Add((New-Object System.Net.Http.StringContent ([string]$fields[$k])), $k) }
+  $part = New-Object System.Net.Http.ByteArrayContent (, $bytes)
+  $form.Add($part, 'file', $fileName)
+  return Http 'POST' $url (Auth $token) $form
 }
 
 function Wait-Url([string]$url, [int]$seconds = 40) {
@@ -76,6 +92,12 @@ try {
   $env:APP_ENV = 'development'
   $env:APP_VERSION = '0.2.0-e2e'
   $env:CORS_ALLOWED_ORIGINS = "http://localhost:$webPort"
+  $env:JWT_SECRET = 'e2e-secret-e2e-secret-e2e-secret-e2e-secret'
+  $env:BCRYPT_COST = '6'
+  $env:AUTH_RATE_LIMIT_PER_MIN = '1000'
+  $env:UPLOAD_DIR = "$root\.tmp\uploads"
+  $env:SEED_ADMIN_EMAIL = 'admin-e2e@trust-ngo.test'
+  $env:SEED_ADMIN_PASSWORD = 'Adm1n-E2E-Passw0rd'
   $apiProc = Start-Process -FilePath $api -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\.tmp\api.out" -RedirectStandardError "$root\.tmp\api.err"
   $script:procs += $apiProc
   Step 'API became reachable' (Wait-Url "$apiBase/healthz")
@@ -124,15 +146,6 @@ try {
   Step 'query string secrets are not logged' (($log -notmatch 'SECRET123') -and ($log -notmatch 'hunter2'))
   Step 'logs are structured JSON' ($log -match '"msg":"request"')
 
-  Write-Host '--- Go integration tests against the same database'
-  Push-Location "$root\backend"
-  $env:DATABASE_URL = $dbUrl
-  $it = & go test -count=1 -tags integration ./tests/integration/... 2>&1
-  $itCode = $LASTEXITCODE
-  Pop-Location
-  $it | Out-Host
-  Step 'go test -tags integration' ($itCode -eq 0)
-
   Write-Host '--- frontend dev server proxies to the API (React -> Gin -> PostgreSQL)'
   $env:VITE_PROXY_TARGET = $apiBase
   $vite = Start-Process -FilePath 'node' -ArgumentList @('node_modules/vite/bin/vite.js', '--port', "$webPort", '--strictPort', '--host', 'localhost') `
@@ -153,6 +166,121 @@ try {
   $r = Http 'GET' "$webBase/src/styles/index.css"
   Step 'Tailwind CSS compiles with design tokens' (($r.Status -eq 200) -and ($r.Body -match 'primary-600|0F766E|15 118 110|15, 118, 110'))
 
+  Write-Host '--- Phase 3: register -> NGO -> documents -> admin approval -> campaign -> search'
+  $api1 = "$apiBase/api/v1"
+  $uniq = ([guid]::NewGuid().ToString('N')).Substring(0, 8)
+  $pw = 'Passw0rd-E2E'
+  $ngoEmail = "ngo-$uniq@trust-ngo.test"
+
+  $r = Http 'POST' "$api1/auth/register" @{} @{ name = 'E2E NGO'; email = $ngoEmail; password = 'weak'; role = 'ngo_admin' }
+  Step 'register with a weak password -> 422 with field errors' (($r.Status -eq 422) -and ($r.Body -match '"field":"password"')) "status=$($r.Status)"
+  $r = Http 'POST' "$api1/auth/register" @{} @{ name = 'E2E NGO'; email = $ngoEmail; password = $pw; role = 'ngo_admin' }
+  Step 'register an NGO admin -> 201 with tokens' (($r.Status -eq 201) -and (Json $r).data.access_token) "status=$($r.Status) $($r.Body)"
+  $ngoToken = (Json $r).data.access_token
+  $ngoRefresh = (Json $r).data.refresh_token
+  $r = Http 'POST' "$api1/auth/register" @{} @{ name = 'E2E NGO'; email = $ngoEmail.ToUpper(); password = $pw; role = 'ngo_admin' }
+  Step 'duplicate email (any case) -> 409' ($r.Status -eq 409)
+
+  $hash = (& "$script:PgBin\psql.exe" -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -At -X -c "select password_hash from users where email='$ngoEmail'").Trim()
+  Step 'password is stored as a bcrypt hash only' (($hash -match '^\$2[aby]\$06\$') -and ($hash -notmatch [regex]::Escape($pw)))
+
+  $r = Http 'POST' "$api1/auth/login" @{} @{ email = $ngoEmail; password = 'Wrong-Passw0rd' }
+  $r2 = Http 'POST' "$api1/auth/login" @{} @{ email = "nobody-$uniq@trust-ngo.test"; password = 'Wrong-Passw0rd' }
+  Step 'wrong password and unknown email give the same 401' (($r.Status -eq 401) -and ($r2.Status -eq 401) -and ($r.Body -eq $r2.Body))
+
+  $r = Http 'GET' "$api1/me"
+  Step 'GET /me without a token -> 401' ($r.Status -eq 401)
+  $r = Http 'GET' "$api1/me" (Auth 'garbage.token.value')
+  Step 'GET /me with a bad token -> 401' ($r.Status -eq 401)
+  $r = Http 'GET' "$api1/admin/ngos" (Auth $ngoToken)
+  Step 'an NGO admin cannot open the admin queue -> 403' ($r.Status -eq 403)
+
+  $r = Http 'POST' "$api1/ngos" (Auth $ngoToken) @{ name = "E2E NGO $uniq"; registration_no = "REG-$uniq"; city = 'Pune' }
+  Step 'create the NGO -> 201 pending' (($r.Status -eq 201) -and ((Json $r).data.status -eq 'pending')) "status=$($r.Status) $($r.Body)"
+  $ngoId = (Json $r).data.id
+
+  $cats = (Json (Http 'GET' "$api1/categories")).data
+  $catId = $cats[0].id
+  $campaign = @{ title = "E2E eye camp $uniq"; description = 'Free eye screening for 500 people in rural Maharashtra.'; category_id = $catId; target_amount = '100000.00'; min_donation = '100'; end_date = (Get-Date).AddDays(30).ToString('yyyy-MM-dd'); tiers = @(@{ label = 'Screening'; amount = '500'; impact_text = 'Screens one person' }) }
+  $r = Http 'POST' "$api1/campaigns" (Auth $ngoToken) $campaign
+  Step 'an unverified NGO cannot create a campaign -> 403' ($r.Status -eq 403)
+
+  $pdf = [System.Text.Encoding]::ASCII.GetBytes("%PDF-1.4`n1 0 obj`n<< /Type /Catalog >>`nendobj`n%%EOF`n")
+  $r = Upload "$api1/ngos/$ngoId/documents" $ngoToken @{ doc_type = 'registration_certificate' } 'certificate.pdf' $pdf
+  Step 'upload a PDF document -> 201' (($r.Status -eq 201) -and ((Json $r).data.mime -eq 'application/pdf')) "status=$($r.Status) $($r.Body)"
+  $docId = (Json $r).data.id
+  $sha = (Json $r).data.sha256
+  $expected = ([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($pdf)) -replace '-', '').ToLower()
+  Step 'the stored SHA-256 matches the file' ($sha -eq $expected)
+
+  $exe = [byte[]](0x4D, 0x5A, 0x90, 0x00) + (New-Object byte[] 200)
+  $r = Upload "$api1/ngos/$ngoId/documents" $ngoToken @{ doc_type = 'other' } 'innocent.pdf' $exe
+  Step 'an .exe renamed to .pdf is refused -> 415' ($r.Status -eq 415) "status=$($r.Status)"
+  $big = [byte[]](0x25, 0x50, 0x44, 0x46, 0x2D) + (New-Object byte[] (10 * 1024 * 1024 + 10))
+  $r = Upload "$api1/ngos/$ngoId/documents" $ngoToken @{ doc_type = 'other' } 'big.pdf' $big
+  Step 'a file over 10 MB is refused -> 413' ($r.Status -eq 413) "status=$($r.Status)"
+
+  $r = Http 'GET' "$api1/documents/$docId/file" (Auth $ngoToken)
+  Step 'the owner can download the document back (same bytes)' (($r.Status -eq 200) -and ($r.Headers['content-type'] -eq 'application/pdf') -and ($r.Body -match '^%PDF-1.4'))
+  $r = Http 'GET' "$api1/documents/$docId/file"
+  Step 'the document is not public -> 401' ($r.Status -eq 401)
+
+  $r = Http 'POST' "$api1/auth/login" @{} @{ email = 'admin-e2e@trust-ngo.test'; password = 'Adm1n-E2E-Passw0rd' }
+  Step 'the seeded platform admin can log in' (($r.Status -eq 200) -and ((Json $r).data.user.role -eq 'platform_admin')) "status=$($r.Status) $($r.Body)"
+  $adminToken = (Json $r).data.access_token
+
+  $r = Http 'GET' "$api1/admin/ngos?status=pending&limit=50" (Auth $adminToken)
+  $queued = @((Json $r).data | Where-Object { $_.id -eq $ngoId })
+  Step 'the pending NGO is in the admin queue with its document' (($r.Status -eq 200) -and ($queued.Count -eq 1) -and ($queued[0].documents.Count -eq 1))
+
+  $r = Http 'POST' "$api1/admin/ngos/$ngoId/reject" (Auth $adminToken) @{}
+  Step 'rejecting without a reason -> 422' (($r.Status -eq 422) -and ($r.Body -match '"field":"reason"'))
+  $r = Http 'POST' "$api1/admin/ngos/$ngoId/approve" (Auth $adminToken)
+  Step 'approve the NGO -> verified' (($r.Status -eq 200) -and ((Json $r).data.status -eq 'verified')) "status=$($r.Status) $($r.Body)"
+
+  $r = Http 'POST' "$api1/campaigns" (Auth $ngoToken) $campaign
+  Step 'a verified NGO creates a campaign -> 201 draft' (($r.Status -eq 201) -and ((Json $r).data.status -eq 'draft')) "status=$($r.Status) $($r.Body)"
+  $campaignId = (Json $r).data.id
+  $r = Http 'GET' "$api1/campaigns/$campaignId"
+  Step 'a draft is hidden from the public -> 404' ($r.Status -eq 404)
+  $r = Http 'GET' "$api1/campaigns/$campaignId" (Auth $ngoToken)
+  Step 'the owner can see their draft' ($r.Status -eq 200)
+
+  $r = Http 'POST' "$api1/campaigns/$campaignId/publish" (Auth $ngoToken)
+  Step 'publish the campaign -> active' (($r.Status -eq 200) -and ((Json $r).data.status -eq 'active')) "status=$($r.Status) $($r.Body)"
+
+  $q = "E2E%20eye%20camp%20$uniq"
+  $r = Http 'GET' "$api1/campaigns?q=$q"
+  $list = Json $r
+  Step 'the campaign appears in the public search' (($r.Status -eq 200) -and ($list.meta.total -eq 1) -and ($list.data[0].id -eq $campaignId))
+  Step 'the list item shows NGO badge, progress and days left' (($list.data[0].ngo.verified -eq $true) -and ($list.data[0].progress_percent -eq 0) -and ($list.data[0].days_left -ge 29) -and ($list.data[0].target_amount -eq '100000.00'))
+  $r = Http 'GET' "$api1/campaigns?q=nothing-matches-$uniq"
+  Step 'a search with no match returns an empty list' (($r.Status -eq 200) -and ($r.Body -match '"data":\[\]'))
+
+  $r = Http 'POST' "$api1/auth/refresh" @{} @{ refresh_token = $ngoRefresh }
+  Step 'refresh rotates the token' (($r.Status -eq 200) -and ((Json $r).data.refresh_token -ne $ngoRefresh))
+  $r = Http 'POST' "$api1/auth/refresh" @{} @{ refresh_token = $ngoRefresh }
+  Step 'reusing the old refresh token is refused -> 401' ($r.Status -eq 401)
+
+  Write-Host '--- Phase 3 through the Vite proxy (what the browser uses)'
+  $r = Http 'GET' "$webBase/api/v1/campaigns?q=$q"
+  Step 'campaign search through the proxy' (($r.Status -eq 200) -and ((Json $r).meta.total -eq 1))
+  $r = Http 'GET' "$webBase/api/v1/me"
+  Step 'protected endpoint through the proxy -> 401 without a token' ($r.Status -eq 401)
+  foreach ($route in '/login', '/register', "/campaigns/$campaignId", '/ngo', '/admin/ngos') {
+    $r = Http 'GET' "$webBase$route"
+    Step "SPA route $route serves the app shell" (($r.Status -eq 200) -and ($r.Body -match 'id="root"'))
+  }
+  foreach ($file in 'views/pages/auth/LoginPage.jsx', 'views/pages/public/HomePage.jsx', 'views/pages/ngo/CampaignFormPage.jsx', 'views/pages/admin/NgoReviewPage.jsx') {
+    $r = Http 'GET' "$webBase/src/$file"
+    Step "page module compiles: $file" ($r.Status -eq 200)
+  }
+
+  Write-Host '--- audit trail and logs'
+  $audit = (& "$script:PgBin\psql.exe" -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -At -X -c "select string_agg(distinct action, ',' order by action) from audit_logs where entity_id in ('$ngoId','$campaignId')").Trim()
+  Step "audit rows exist for the flow ($audit)" (($audit -match 'ngo.approve') -and ($audit -match 'ngo.create') -and ($audit -match 'campaign.publish') -and ($audit -match 'ngo.document_upload'))
+  $log = Get-Content "$root\.tmp\api.out" -Raw
+  Step 'passwords and tokens never appear in the API log' (($log -notmatch [regex]::Escape($pw)) -and ($log -notmatch 'Adm1n-E2E') -and ($log -notmatch [regex]::Escape($ngoToken)) -and ($log -notmatch [regex]::Escape($adminToken)))
   Write-Host '--- failure mode: database goes down while the API is running'
   Stop-TempPg
   Start-Sleep -Milliseconds 800

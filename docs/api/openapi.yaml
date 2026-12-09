@@ -1,4 +1,4 @@
-﻿openapi: 3.0.3
+openapi: 3.0.3
 info:
   title: Trust-NGO API
   version: 1.0.0
@@ -540,6 +540,54 @@ paths:
         '204': { description: Marked }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  # ------------------------------------------------------------------ Phase 3 additions
+  /me/ngo:
+    get:
+      tags: [NGO]
+      summary: The signed-in NGO admin's own NGO, with documents and review note
+      responses:
+        '200': { description: NGO, content: { application/json: { schema: { $ref: '#/components/schemas/NgoEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/campaigns:
+    get:
+      tags: [Campaigns]
+      summary: Every campaign of the signed-in NGO admin's NGO, drafts included
+      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200': { description: Campaigns, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /documents/{id}/file:
+    get:
+      tags: [NGO]
+      summary: Download a private NGO document (owner and platform admins only)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: "The file, sent inline with its real content type", content: { application/pdf: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } }, image/jpeg: { schema: { type: string, format: binary } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /files/{key}:
+    get:
+      tags: [Campaigns]
+      summary: Public campaign cover images (keys under covers/ only; everything else is 404)
+      security: []
+      parameters:
+        - { name: key, in: path, required: true, allowReserved: true, schema: { type: string, example: covers/3f2a.png } }
+      responses:
+        '200': { description: The image, content: { image/png: { schema: { type: string, format: binary } }, image/jpeg: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /campaigns/{id}/cover:
+    post:
+      tags: [Campaigns]
+      summary: Upload the cover image, JPG or PNG up to 10 MB (draft or active campaigns)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } } } } }
+      responses:
+        '200': { description: Updated campaign with cover_url, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedType' }
+
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -669,7 +717,7 @@ components:
       type: object
       required: [file, doc_type]
       properties:
-        doc_type: { type: string }
+        doc_type: { type: string, enum: [registration_certificate, pan_card, 80g_certificate, address_proof, other] }
         file: { type: string, format: binary, description: "PDF, JPG or PNG up to 10 MB" }
     EvidenceUpload:
       type: object

@@ -197,3 +197,14 @@ erDiagram
 
 ## Index plan
 `campaigns(status, category_id)` · `campaigns(ngo_id)` · `donations(donor_id, created_at DESC)` · `donations(campaign_id, status)` · `milestones(campaign_id, seq)` unique · `allocations(donation_id)`, `allocations(milestone_id)` · `expenses(milestone_id)` · `evidence(sha256)` · `audit_logs(entity_type, entity_id)` · `audit_logs(actor_id, created_at)` · `email_outbox(status, next_attempt_at)` · `notifications(user_id, is_read)`.
+
+## Changes in migration 2 (Phase 3)
+File: [`000002_phase3_auth_ngo_campaigns.up.sql`](../../backend/migrations/000002_phase3_auth_ngo_campaigns.up.sql)
+
+| Change | Why |
+|---|---|
+| `users.last_failed_login_at` (new column) | The lockout rule is "5 failures inside a 15 minute window" (FR-1.6), so the time of the last failure is needed |
+| Unique index `ngos_owner_uq` on `ngos(owner_user_id)` | An NGO admin registers one NGO (FR-2.1); the API maps a violation to HTTP 409 |
+| Partial indexes on active campaigns (`published_at`, `end_date`) | The public list sorts by newest and by ending soon |
+
+`ngo_documents.file_url` and `campaigns.cover_url` hold storage keys or URLs. Storage keys of private documents are never sent to clients.

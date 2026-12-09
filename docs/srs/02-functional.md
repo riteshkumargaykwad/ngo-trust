@@ -1,4 +1,4 @@
-﻿# SRS 02: Functional Requirements
+# SRS 02: Functional Requirements
 
 **Priority (MoSCoW):** M = Must, S = Should, C = Could.
 **Module names follow the review document (M1–M8).**

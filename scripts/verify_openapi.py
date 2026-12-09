@@ -55,6 +55,8 @@ PLANNED = [
     ("get", "/campaigns/{id}/expenses.csv"), ("get", "/campaigns/{id}/completion-report.pdf"),
     # Notifications and system
     ("get", "/me/notifications"), ("post", "/me/notifications/{id}/read"), ("get", "/healthz"),
+    # Added in Phase 3: own NGO and campaigns, private document download, public cover images, cover upload
+    ("get", "/me/ngo"), ("get", "/me/campaigns"), ("get", "/documents/{id}/file"), ("get", "/files/{key}"), ("post", "/campaigns/{id}/cover"),
 ]
 
 PUBLIC = {
@@ -64,7 +66,7 @@ PUBLIC = {
     ("get", "/campaigns/{id}/milestones"), ("get", "/ngos/{id}"), ("get", "/ngos/{id}/score"),
     # Public transparency reads: anyone can inspect a campaign's updates, spending and proof.
     ("get", "/campaigns/{id}/updates"), ("get", "/milestones/{id}/expenses"), ("get", "/milestones/{id}/evidence"),
-    ("get", "/campaigns/{id}/report.pdf"), ("get", "/campaigns/{id}/expenses.csv"),
+    ("get", "/campaigns/{id}/report.pdf"), ("get", "/campaigns/{id}/expenses.csv"), ("get", "/files/{key}"),
 }
 
 fails = []

@@ -1,8 +1,8 @@
-﻿# Phase 2 Test Report: System Design
+# Phase 2 Test Report: System Design
 
 **Phase:** 2, System Design (see [phase-tasks-and-acceptance-criteria.md](../design/phase-tasks-and-acceptance-criteria.md))
 **Environment:** Windows 11, Go 1.27 toolchain (module pinned to Go 1.25), Node 22, PostgreSQL 18 (local, throwaway cluster), Python 3.13. Docker is **not installed** on this machine.
-**How to repeat:** `powershell -File scripts/verify_phase2_all.ps1` (or the individual scripts listed per row).
+**How to repeat:** `powershell -File scripts/verify_all.ps1` (or the individual scripts listed per row).
 
 ## Acceptance criteria
 

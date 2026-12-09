@@ -35,3 +35,18 @@ export function percent(part, whole) {
   if (!Number.isFinite(p) || !Number.isFinite(w) || w <= 0) return 0
   return Math.max(0, Math.min(100, Math.round((p / w) * 100)))
 }
+
+/** "12 days left", "1 day left", "Ends today" or "Ended". */
+export function daysLeftLabel(days, status = 'active') {
+  if (status !== 'active') return 'Ended'
+  if (days <= 0) return 'Ends today'
+  return days === 1 ? '1 day left' : `${days} days left`
+}
+
+/** 1536 -> "1.5 KB". */
+export function formatBytes(n) {
+  if (!Number.isFinite(n) || n < 0) return '—'
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}

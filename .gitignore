@@ -1,0 +1,41 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Go
+backend/bin/
+backend/tmp/
+*.exe
+*.test
+*.out
+coverage.out
+
+# Uploads (local dev storage)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+npm-debug.log*
+.vite/
+
+# Tests
+playwright-report/
+test-results/
+
+# Docker / misc
+*.log
+docker-compose.override.yml

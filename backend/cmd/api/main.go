@@ -9,12 +9,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/trust-ngo/backend/internal/app"
 	"github.com/trust-ngo/backend/internal/config"
-	"github.com/trust-ngo/backend/internal/controllers"
 	"github.com/trust-ngo/backend/internal/database"
-	"github.com/trust-ngo/backend/internal/repositories"
-	"github.com/trust-ngo/backend/internal/routes"
-	"github.com/trust-ngo/backend/internal/services"
 	"github.com/trust-ngo/backend/migrations"
 )
 
@@ -42,20 +39,25 @@ func main() {
 	}
 	defer func() { _ = database.Close(db) }()
 
-	// Wiring: repository -> service -> controller (see docs/design/mvc-architecture.md).
-	categoryRepo := repositories.NewCategoryRepository(db)
-	categorySvc := services.NewCategoryService(categoryRepo)
+	// Wiring lives in internal/app: repository -> service -> controller -> routes.
+	application, err := app.New(cfg, db, log)
+	if err != nil {
+		log.Error("application setup failed", "error", err)
+		os.Exit(1)
+	}
 
-	router := routes.New(routes.Dependencies{
-		Config:   cfg,
-		Logger:   log,
-		Health:   controllers.NewHealthController(database.Pinger{DB: db}, cfg.Version),
-		Category: controllers.NewCategoryController(categorySvc),
-	})
+	if cfg.SeedAdminEmail != "" {
+		created, err := application.Auth.EnsureAdmin(context.Background(), cfg.SeedAdminName, cfg.SeedAdminEmail, cfg.SeedAdminPassword)
+		if err != nil {
+			log.Error("seeding the platform admin failed", "error", err)
+			os.Exit(1)
+		}
+		log.Info("platform admin ready", "email", cfg.SeedAdminEmail, "created", created)
+	}
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      router,
+		Handler:      application.Router,
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
 	}

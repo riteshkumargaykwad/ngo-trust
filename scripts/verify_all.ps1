@@ -1,5 +1,7 @@
-# Runs every automated Phase 2 check in order and prints a summary.
+# Runs every automated check of the project in order and prints a summary.
+#   powershell -File scripts/verify_all.ps1
 # Needs: Go, Node (npm install done in frontend/), Python 3 (+ pyyaml, openapi-spec-validator), PostgreSQL 15+ binaries.
+# Checks that need a local PostgreSQL start a throwaway cluster in .tmp/ (no Docker needed).
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
 $results = [ordered]@{}
@@ -15,13 +17,13 @@ Run 'Phase 1 requirement checks'  { python "$root\scripts\verify_phase1.py" | Se
 Run 'OpenAPI spec checks'         { python "$root\scripts\verify_openapi.py" }
 Run 'Design document checks'      { python "$root\scripts\verify_phase2.py" }
 Run 'Go format'                   { Push-Location "$root\backend"; $bad = gofmt -l .; Pop-Location; if ($bad) { Write-Host "unformatted: $bad"; $global:LASTEXITCODE = 1 } else { Write-Host 'gofmt clean' } }
-Run 'Go vet'                      { Push-Location "$root\backend"; go vet ./...; Pop-Location }
-Run 'Go unit tests'               { Push-Location "$root\backend"; go test -count=1 ./... 2>&1 | Select-String -NotMatch 'no test files'; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
+Run 'Go vet'                      { Push-Location "$root\backend"; go vet -tags integration ./...; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
+Run 'Backend tests + coverage gate' { powershell -NoProfile -ExecutionPolicy Bypass -File "$root\scripts\test_backend.ps1" | Select-String '^\[|failed|service-layer' }
 Run 'Frontend lint'               { Push-Location "$root\frontend"; npm run lint --silent; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
-Run 'Frontend tests'              { Push-Location "$root\frontend"; npm test --silent 2>&1 | Select-String 'Test Files|Tests '; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
+Run 'Frontend tests'              { Push-Location "$root\frontend"; npm test --silent 2>&1 | Select-String 'Test Files|Tests |-'; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
 Run 'Frontend production build'   { Push-Location "$root\frontend"; npm run build --silent 2>&1 | Select-String 'built in|error'; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
-Run 'Database migration + schema tests' { powershell -NoProfile -ExecutionPolicy Bypass -File "$root\scripts\test_db.ps1" | Select-String '^\[|failed' }
-Run 'End-to-end (DB + API + web proxy)' { powershell -NoProfile -ExecutionPolicy Bypass -File "$root\scripts\test_e2e.ps1" | Select-String '^\[FAIL|failed:|^\[PASS\] (GET|categories|API)' | Select-Object -Last 12 }
+Run 'Database migrations + schema tests' { powershell -NoProfile -ExecutionPolicy Bypass -File "$root\scripts\test_db.ps1" | Select-String '^\[|failed' }
+Run 'End to end (DB + API + web proxy)' { powershell -NoProfile -ExecutionPolicy Bypass -File "$root\scripts\test_e2e.ps1" | Select-String '^\[FAIL|failed:' }
 
 Write-Host "`n================ SUMMARY"
 $failed = 0

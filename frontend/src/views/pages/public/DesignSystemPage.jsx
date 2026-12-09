@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Card from '../../components/common/Card'
 import Button from '../../components/common/Button'
 import StatusChip from '../../components/common/StatusChip'
@@ -5,6 +6,12 @@ import Loader from '../../components/common/Loader'
 import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Skeleton from '../../components/common/Skeleton'
+import VerifiedBadge from '../../components/common/VerifiedBadge'
+import Modal from '../../components/common/Modal'
+import Pagination from '../../components/common/Pagination'
+import FileUpload from '../../components/common/FileUpload'
+import { SelectField, TextArea, TextField } from '../../components/common/Field'
+import SystemStatus from '../../components/layout/SystemStatus'
 import ProgressBar from '../../components/campaign/ProgressBar'
 import { STATUS_TONES } from '../../../models/constants'
 import { formatINR, formatDate } from '../../../utils/format'
@@ -48,6 +55,9 @@ function Section({ title, children }) {
  * Reviewers use it to check UI consistency (NFR-U3) before screens are built.
  */
 export default function DesignSystemPage() {
+  const [modalOpen, setModalOpen] = useState(false)
+  const [page, setPage] = useState(2)
+  const [file, setFile] = useState(null)
   return (
     <div className="space-y-6">
       <header>
@@ -118,6 +128,53 @@ export default function DesignSystemPage() {
           <ErrorMessage message="We could not load campaigns. Please try again." onRetry={() => {}} />
         </div>
       </Section>
+
+      <Section title="Verified badge">
+        <VerifiedBadge />
+      </Section>
+
+      <Section title="Form controls">
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+          <TextField label="Text field" hint="Helper text sits below the field." placeholder="Type here" />
+          <TextField label="Field with an error" error="This is what an inline error looks like" defaultValue="oops" />
+          <SelectField label="Select" placeholder="Choose one" options={[{ value: 'a', label: 'Option A' }, { value: 'b', label: 'Option B' }]} />
+          <TextField label="Disabled" disabled defaultValue="Not editable" />
+          <TextArea label="Text area" className="sm:col-span-2" rows={3} />
+        </div>
+      </Section>
+
+      <Section title="File upload">
+        <div className="max-w-md">
+          <FileUpload label="Registration document" file={file} onSelect={setFile} onClear={() => setFile(null)} />
+        </div>
+      </Section>
+
+      <Section title="Pagination">
+        <Pagination page={page} totalPages={9} onPageChange={setPage} />
+      </Section>
+
+      <Section title="Modal">
+        <Button variant="secondary" onClick={() => setModalOpen(true)}>
+          Open a modal
+        </Button>
+        <Modal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title="Example modal"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => setModalOpen(false)}>Confirm</Button>
+            </>
+          }
+        >
+          <p className="text-sm text-neutral-700">Focus stays inside the dialog, Esc closes it, and focus returns to the button.</p>
+        </Modal>
+      </Section>
+
+      <SystemStatus />
     </div>
   )
 }

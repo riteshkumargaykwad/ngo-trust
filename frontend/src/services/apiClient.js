@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { API_BASE, refreshSession } from './sessionService'
+import { tokenStore } from './tokenStore'
 
 /**
  * Error thrown for every failed API call. It carries the backend error code,
@@ -15,7 +17,7 @@ export class ApiError extends Error {
 }
 
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
+  baseURL: API_BASE,
   timeout: 15000,
   headers: { Accept: 'application/json' },
 })
@@ -41,9 +43,43 @@ export function toApiError(error) {
   })
 }
 
+// Attach the access token to every request.
+client.interceptors.request.use((config) => {
+  const token = tokenStore.getAccess()
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
+// On a 401 (expired access token), refresh once and retry the request. If the session cannot
+// be refreshed the user is signed out. Calls to /auth/* are never retried: a wrong password
+// is a 401 too, and must not trigger a refresh.
 client.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(toApiError(error)),
+  async (error) => {
+    const original = error.config
+    const isAuthCall = original?.url?.startsWith('/auth/')
+    if (error.response?.status === 401 && original && !original._retried && !isAuthCall && tokenStore.getRefresh()) {
+      original._retried = true
+      try {
+        const session = await refreshSession()
+        original.headers.Authorization = `Bearer ${session.access_token}`
+        return client(original)
+      } catch {
+        tokenStore.clear()
+        tokenStore.notifyAuthLost()
+      }
+    }
+    throw toApiError(error)
+  },
 )
+
+/** Uploads one file (multipart). `fields` are extra form values such as doc_type. */
+export async function uploadFile(url, file, fields = {}) {
+  const form = new FormData()
+  Object.entries(fields).forEach(([k, v]) => form.append(k, v))
+  form.append('file', file)
+  const { data } = await client.post(url, form)
+  return data.data
+}
 
 export default client

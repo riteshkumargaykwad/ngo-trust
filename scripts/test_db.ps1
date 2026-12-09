@@ -1,11 +1,12 @@
 param([switch]$KeepRunning)
-# Phase 2 DB checks: AC2.2 (up/down/up) and AC2.3 (constraints, audit immutability).
+# Database checks: migrations up/down/up (AC2.2) and constraints, audit immutability (AC2.3).
+# Applies every migration in backend/migrations in order, and reverts them in reverse order.
 $ErrorActionPreference = 'Continue'   # psql NOTICE lines go to stderr; we check exit codes instead
 . "$PSScriptRoot\pg_temp.ps1"
-$root = Split-Path $PSScriptRoot -Parent
-$up   = "$root\backend\migrations\000001_init_schema.up.sql"
-$down = "$root\backend\migrations\000001_init_schema.down.sql"
-$test = "$root\backend\tests\sql\schema_test.sql"
+$root  = Split-Path $PSScriptRoot -Parent
+$ups   = Get-ChildItem "$root\backend\migrations\*.up.sql"   | Sort-Object Name
+$downs = Get-ChildItem "$root\backend\migrations\*.down.sql" | Sort-Object Name -Descending
+$test  = "$root\backend\tests\sql\schema_test.sql"
 $script:fail = 0
 $psql = "$script:PgBin\psql.exe"
 
@@ -16,31 +17,35 @@ function RunFile([string]$file) {
   $out = & $psql -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -v ON_ERROR_STOP=1 -X -f $file 2>&1
   return @{ Code = $LASTEXITCODE; Out = $out }
 }
+function ApplyAll($files, [string]$label) {
+  foreach ($f in $files) {
+    $r = RunFile $f.FullName
+    Step "$label $($f.Name)" ($r.Code -eq 0)
+    if ($r.Code -ne 0) { $r.Out | ForEach-Object { Write-Host "       $_" } }
+  }
+}
 function TableCount {
   return (& $psql -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -At -X -c "select count(*) from information_schema.tables where table_schema='public'").Trim()
 }
 function ShowTests($r) {
-  $r.Out | Where-Object { "$_" -match 'PASS|TEST FAILED|ALL SQL|ERROR' } | ForEach-Object { Write-Host "       $_" }
+  $r.Out | Where-Object { "$_" -match 'TEST FAILED|ALL SQL|ERROR' } | ForEach-Object { Write-Host "       $_" }
 }
 
 Start-TempPg
 try {
-  $r = RunFile $up
-  Step 'migration UP on empty DB' ($r.Code -eq 0)
-  if ($r.Code -ne 0) { $r.Out | ForEach-Object { Write-Host "       $_" } }
+  ApplyAll $ups 'UP'
   Write-Host "       tables after up: $(TableCount)"
 
   $r = RunFile $test
   ShowTests $r
-  Step 'SQL schema tests (first run)' ($r.Code -eq 0)
+  $passes = ($r.Out | Where-Object { "$_" -match 'NOTICE:  PASS' }).Count
+  Step "SQL schema tests (first run, $passes checks)" ($r.Code -eq 0)
 
-  $r = RunFile $down
-  Step 'migration DOWN' ($r.Code -eq 0)
+  ApplyAll $downs 'DOWN'
   $n = TableCount
   Step "no tables left after down (found $n)" ($n -eq '0')
 
-  $r = RunFile $up
-  Step 'migration UP again' ($r.Code -eq 0)
+  ApplyAll $ups 'UP again'
   $r = RunFile $test
   Step 'SQL schema tests (after up-down-up)' ($r.Code -eq 0)
 }

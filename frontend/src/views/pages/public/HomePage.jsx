@@ -1,42 +1,77 @@
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { useCallback } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import Card from '../../components/common/Card'
 import Button from '../../components/common/Button'
-import Skeleton from '../../components/common/Skeleton'
 import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
-import SystemStatus from '../../components/layout/SystemStatus'
-import { useCategories } from '../../../controllers/useCampaigns'
+import Pagination from '../../components/common/Pagination'
+import Skeleton from '../../components/common/Skeleton'
+import CampaignCard from '../../components/campaign/CampaignCard'
+import CampaignFilters from '../../components/campaign/CampaignFilters'
+import { useCampaignSearch, useCategories } from '../../../controllers/useCampaigns'
+import { useAuth } from '../../../controllers/useAuth'
 import { JOURNEY } from '../../../models/constants'
+import { ArrowRight, SearchX } from 'lucide-react'
 
-function CategoryList() {
-  const { data, isLoading, isError, error, refetch } = useCategories()
+const PAGE_SIZE = 12
+const FILTER_KEYS = ['q', 'category', 'sort', 'min_target', 'max_target']
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-wrap gap-2" aria-label="Loading categories">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-28 rounded-full" />
-        ))}
-      </div>
-    )
+function readFilters(params) {
+  return {
+    q: params.get('q') ?? '',
+    category: params.get('category') ?? '',
+    sort: params.get('sort') ?? 'newest',
+    min_target: params.get('min_target') ?? '',
+    max_target: params.get('max_target') ?? '',
+    page: Math.max(1, Number(params.get('page')) || 1),
   }
-  if (isError) return <ErrorMessage message={error?.message} onRetry={refetch} />
-  if (!data?.length) {
-    return <EmptyState title="No categories yet" description="Categories will appear here once an administrator adds them." />
-  }
+}
+
+function ResultsSkeleton() {
   return (
-    <ul className="flex flex-wrap gap-2">
-      {data.map((c) => (
-        <li key={c.id} className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-700">
-          {c.name}
-        </li>
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading campaigns">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <Card key={i} className="space-y-3">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-2 w-full" />
+        </Card>
       ))}
-    </ul>
+    </div>
   )
 }
 
 export default function HomePage() {
+  const [params, setParams] = useSearchParams()
+  const filters = readFilters(params)
+  const { isAuthenticated } = useAuth()
+  const categories = useCategories()
+  const search = useCampaignSearch({ ...filters, limit: PAGE_SIZE })
+
+  // any filter change goes back to page 1; unchanged defaults are kept out of the URL
+  const update = useCallback(
+    (patch) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          Object.entries(patch).forEach(([k, v]) => {
+            if (v === '' || v == null || (k === 'sort' && v === 'newest')) next.delete(k)
+            else next.set(k, v)
+          })
+          if (FILTER_KEYS.some((k) => k in patch)) next.delete('page')
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+
+  const hasFilters = Boolean(filters.q || filters.category || filters.min_target || filters.max_target || filters.sort !== 'newest')
+  const items = search.data?.items ?? []
+  const meta = search.data?.meta
+
   return (
     <div className="space-y-10">
       <section className="rounded bg-primary-50 p-6 md:p-10" aria-labelledby="hero-title">
@@ -55,23 +90,53 @@ export default function HomePage() {
             </li>
           ))}
         </ol>
-        <div className="mt-6">
-          <Link to="/design">
-            <Button variant="primary">View the design system</Button>
-          </Link>
-        </div>
+        {!isAuthenticated && (
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link to="/register">
+              <Button>Create an account</Button>
+            </Link>
+            <Link to="/register">
+              <Button variant="secondary">Register your NGO</Button>
+            </Link>
+          </div>
+        )}
       </section>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <Card as="section" padding="lg" className="md:col-span-2" aria-labelledby="cat-title">
-          <h2 id="cat-title" className="text-xl">Causes you can support</h2>
-          <p className="mt-1 text-sm text-neutral-500">Campaigns are grouped by cause. Browsing and donating arrive in the next phases.</p>
-          <div className="mt-4">
-            <CategoryList />
+      <section aria-labelledby="campaigns-title" className="space-y-6">
+        <h2 id="campaigns-title">Campaigns</h2>
+        <CampaignFilters values={filters} categories={categories.data ?? []} onChange={update} />
+
+        <p className="text-sm text-neutral-500" aria-live="polite">
+          {meta ? `${meta.total} campaign${meta.total === 1 ? '' : 's'} found` : ''}
+        </p>
+
+        {search.isLoading && <ResultsSkeleton />}
+        {search.isError && <ErrorMessage message={search.error?.message} onRetry={search.refetch} />}
+        {search.isSuccess && items.length === 0 && (
+          <Card>
+            <EmptyState
+              icon={SearchX}
+              title={hasFilters ? 'No campaigns match your search' : 'No campaigns yet'}
+              description={hasFilters ? 'Try different words, or remove some filters.' : 'Campaigns will appear here once an NGO publishes one.'}
+              action={
+                hasFilters ? (
+                  <Button variant="secondary" onClick={() => update({ q: '', category: '', sort: 'newest', min_target: '', max_target: '' })}>
+                    Clear filters
+                  </Button>
+                ) : null
+              }
+            />
+          </Card>
+        )}
+        {items.length > 0 && (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((c) => (
+              <CampaignCard key={c.id} campaign={c} />
+            ))}
           </div>
-        </Card>
-        <SystemStatus />
-      </div>
+        )}
+        <Pagination page={filters.page} totalPages={meta?.total_pages} onPageChange={(p) => update({ page: String(p) })} />
+      </section>
     </div>
   )
 }

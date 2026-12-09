@@ -47,10 +47,12 @@ jobs:
         uses: golangci/golangci-lint-action@v6
         with:
           working-directory: backend
-      - name: Unit tests
-        run: go test -race -cover ./...
-      - name: Integration tests (real PostgreSQL)
-        run: go test -tags integration ./tests/integration/...
+      - name: Tests with coverage (unit, service and HTTP integration tests against real PostgreSQL)
+        run: go test -p 2 -count=1 -tags integration -coverpkg=./internal/... -coverprofile=cover.out ./internal/... ./tests/...
+      - name: Service-layer coverage must be at least 70% (NFR-M1)
+        run: |
+          # one line per block per test binary: merge them, a block is covered if any run executed it
+          awk -F'[: ,]' 'NR>1 && $1 ~ /internal\/services\// { k=$1":"$2","$3; n[k]=$4; if ($5>0) h[k]=1 } END { for (k in n) { t+=n[k]; if (k in h) c+=n[k] } pct=(t? 100*c/t : 0); printf "service coverage: %.1f%%\n", pct; if (pct < 70) exit 1 }' cover.out
 
   migrations:
     name: Migrations (up, down, up, schema tests)
@@ -73,14 +75,14 @@ jobs:
       PGDATABASE: trustngo
     steps:
       - uses: actions/checkout@v4
-      - name: Apply migration UP
-        run: psql -v ON_ERROR_STOP=1 -f backend/migrations/000001_init_schema.up.sql
+      - name: Apply migrations UP
+        run: for f in $(ls backend/migrations/*.up.sql | sort); do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Schema tests
         run: psql -v ON_ERROR_STOP=1 -f backend/tests/sql/schema_test.sql
-      - name: Apply migration DOWN
-        run: psql -v ON_ERROR_STOP=1 -f backend/migrations/000001_init_schema.down.sql
-      - name: Apply migration UP again
-        run: psql -v ON_ERROR_STOP=1 -f backend/migrations/000001_init_schema.up.sql
+      - name: Apply migrations DOWN
+        run: for f in $(ls backend/migrations/*.down.sql | sort -r); do psql -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Apply migrations UP again
+        run: for f in $(ls backend/migrations/*.up.sql | sort); do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Schema tests after up-down-up
         run: psql -v ON_ERROR_STOP=1 -f backend/tests/sql/schema_test.sql
 

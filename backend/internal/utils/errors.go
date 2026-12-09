@@ -81,6 +81,29 @@ func Validation(details ...FieldError) *AppError {
 		Message: "Please correct the highlighted fields.", Details: details}
 }
 
+// FieldValidation is a shortcut for a validation error on a single field.
+func FieldValidation(field, message string) *AppError {
+	return Validation(FieldError{Field: field, Message: message})
+}
+
+func PayloadTooLarge(msg string) *AppError {
+	return &AppError{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: msg}
+}
+
+func UnsupportedMedia(msg string) *AppError {
+	return &AppError{Status: http.StatusUnsupportedMediaType, Code: CodeUnsupportedType, Message: msg}
+}
+
+// Locked is returned while an account is temporarily locked after failed logins.
+func Locked(msg string) *AppError {
+	return &AppError{Status: http.StatusTooManyRequests, Code: CodeAccountLocked, Message: msg}
+}
+
+// RateLimited is returned when a client sends too many requests.
+func RateLimited(msg string) *AppError {
+	return &AppError{Status: http.StatusTooManyRequests, Code: CodeRateLimited, Message: msg}
+}
+
 func Unavailable(msg string, cause error) *AppError {
 	return &AppError{Status: http.StatusServiceUnavailable, Code: CodeUnavailable, Message: msg, Err: cause}
 }

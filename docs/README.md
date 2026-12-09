@@ -1,4 +1,4 @@
-﻿# Documentation Index
+# Documentation Index
 
 ## Phase 1: Requirements (SRS v1.0-draft)
 | Doc | Purpose |
@@ -32,5 +32,14 @@
 | [test-reports/phase-2.md](test-reports/phase-2.md) | Phase 2 results, evidence and open items |
 
 Code delivered in Phase 2: SQL migration ackend/migrations/000001_init_schema.*, Go API core (config, database, middleware, response envelope, /healthz, GET /api/v1/categories), React shell with the design system page (/design), Docker Compose and CI.
+## Phase 3: Auth, NGO verification, campaigns
+| Doc | Purpose |
+|---|---|
+| [test-reports/phase-3.md](test-reports/phase-3.md) | Results, evidence per acceptance criterion, bugs found, what is not verified |
+| [design/architecture-decisions.md](design/architecture-decisions.md) | ADR-13 to ADR-17: token storage, database-backed tests, audit in the same transaction, RBAC matrix, content-based file types |
+| [uml/er.md](uml/er.md) | Migration 2 changes |
+
+Code delivered in Phase 3: register, login, refresh, logout and password reset; roles and RBAC; NGO registration, documents and admin review; campaigns with tiers, publishing, cover images, search and filters; matching React pages; 140 + 23 backend tests and 198 frontend tests.
+
 ## Verification
-Run `python scripts/verify_phase1.py` (Phase 1, regenerates the traceability matrix) and `powershell -File scripts/verify_phase2_all.ps1` (everything in Phase 2).
+Run `python scripts/verify_phase1.py` (Phase 1, regenerates the traceability matrix) and `powershell -File scripts/verify_all.ps1` (everything, all phases).

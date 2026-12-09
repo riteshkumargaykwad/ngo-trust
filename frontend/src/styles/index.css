@@ -1,0 +1,25 @@
+@import '@fontsource-variable/inter';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Base styles follow docs/design/ui-style-guide.md */
+@layer base {
+  html {
+    @apply bg-neutral-50 text-neutral-900 antialiased;
+  }
+  body {
+    @apply font-sans text-base;
+    min-width: 360px;
+  }
+  h1 { @apply text-3xl font-semibold; }
+  h2 { @apply text-2xl font-semibold; }
+  h3 { @apply text-xl font-semibold; }
+  a { @apply text-primary-600 hover:text-primary-700; }
+  /* One visible focus ring everywhere (accessibility, NFR-U2) */
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary-600 ring-offset-2;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+}

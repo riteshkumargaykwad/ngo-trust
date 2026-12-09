@@ -39,3 +39,6 @@ test-results/
 # Docker / misc
 *.log
 docker-compose.override.yml
+
+# Local scratch (temp PostgreSQL cluster etc.)
+.tmp/

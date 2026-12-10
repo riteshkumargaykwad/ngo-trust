@@ -44,3 +44,4 @@ docker-compose.override.yml
 .tmp/
 
 .dev/
+!.vscode/tasks.json

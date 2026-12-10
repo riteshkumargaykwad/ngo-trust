@@ -1,0 +1,51 @@
+{
+  // Run with: Terminal > Run Task... (or Ctrl+Shift+P > "Tasks: Run Task")
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Trust-NGO: start (keep data)",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev_start.ps1",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "detail": "Starts PostgreSQL, the API, the mail catcher and the web app. Open http://localhost:5180"
+    },
+    {
+      "label": "Trust-NGO: start with demo data (first time)",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev_start.ps1 -Seed",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "detail": "Same, and fills the database with 17 campaigns, NGOs, donors and about 900 donations (takes about 2 minutes)"
+    },
+    {
+      "label": "Trust-NGO: stop",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev_stop.ps1",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "Trust-NGO: stop and wipe all data",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev_stop.ps1 -Reset",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "Trust-NGO: open the website",
+      "type": "shell",
+      "command": "Start-Process http://localhost:5180",
+      "problemMatcher": [],
+      "presentation": { "reveal": "never" }
+    },
+    {
+      "label": "Trust-NGO: run all checks",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify_all.ps1",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "detail": "Backend, frontend, database and end-to-end tests (about 6 minutes)"
+    }
+  ]
+}

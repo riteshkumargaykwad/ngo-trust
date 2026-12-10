@@ -24,8 +24,16 @@ func NormalizeEmail(s string) (string, bool) {
 	return s, true
 }
 
-// PasswordProblems returns what is wrong with a password (FR-1.1): at least 8 characters,
-// one uppercase letter, one digit, and at most 72 bytes (bcrypt limit).
+var commonPasswords = map[string]struct{}{
+	"password1": {}, "password12": {}, "password123": {}, "password1234": {},
+	"12345678a": {}, "123456789a": {}, "qwerty123": {}, "qwerty1234": {},
+	"welcome1": {}, "welcome123": {}, "admin123": {}, "admin1234": {},
+	"letmein1": {}, "iloveyou1": {}, "abc12345": {}, "trustngo1": {}, "india123": {},
+}
+
+// PasswordProblems returns what is wrong with a password (FR-1.1+): at least 8 characters,
+// one uppercase letter, one lowercase letter, one digit, not a known common password,
+// and at most 72 bytes (bcrypt limit).
 func PasswordProblems(pw string) []string {
 	var out []string
 	if utf8.RuneCountInString(pw) < 8 {
@@ -34,10 +42,13 @@ func PasswordProblems(pw string) []string {
 	if len(pw) > MaxPasswordBytes {
 		out = append(out, "must be at most 72 characters")
 	}
-	hasUpper, hasDigit := false, false
+	hasUpper, hasLower, hasDigit := false, false, false
 	for _, r := range pw {
 		if unicode.IsUpper(r) {
 			hasUpper = true
+		}
+		if unicode.IsLower(r) {
+			hasLower = true
 		}
 		if unicode.IsDigit(r) {
 			hasDigit = true
@@ -46,10 +57,46 @@ func PasswordProblems(pw string) []string {
 	if !hasUpper {
 		out = append(out, "must include an uppercase letter")
 	}
+	if !hasLower {
+		out = append(out, "must include a lowercase letter")
+	}
 	if !hasDigit {
 		out = append(out, "must include a digit")
 	}
+	if _, common := commonPasswords[strings.ToLower(strings.TrimSpace(pw))]; common {
+		out = append(out, "is too common; choose a stronger password")
+	}
 	return out
+}
+
+// PasswordContainsPersonalInfo checks whether pw embeds the user's name or email local-part.
+func PasswordContainsPersonalInfo(pw, name, email string) bool {
+	low := strings.ToLower(pw)
+	if low == "" {
+		return false
+	}
+	if at := strings.IndexByte(email, '@'); at >= 3 {
+		local := strings.ToLower(strings.TrimSpace(email[:at]))
+		if len([]rune(local)) >= 3 && strings.Contains(low, local) {
+			return true
+		}
+	}
+	for _, part := range strings.Fields(strings.ToLower(name)) {
+		if len([]rune(part)) >= 3 && strings.Contains(low, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// HasUnsafeText reports whether s contains HTML angle brackets or control characters.
+func HasUnsafeText(s string) bool {
+	for _, r := range s {
+		if r == '<' || r == '>' || (r < 0x20 && r != '\t') {
+			return true
+		}
+	}
+	return false
 }
 
 // Collector gathers field errors while validating a request.

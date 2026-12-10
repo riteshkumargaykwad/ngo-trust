@@ -167,9 +167,18 @@ func TestPasswordProblems(t *testing.T) {
 	assert.Empty(t, PasswordProblems("Ünïcode9Pass"))
 	assert.Contains(t, PasswordProblems("Sh0rt"), "must be at least 8 characters")
 	assert.Contains(t, PasswordProblems("alllowercase1"), "must include an uppercase letter")
+	assert.Contains(t, PasswordProblems("ALLUPPERCASE1"), "must include a lowercase letter")
 	assert.Contains(t, PasswordProblems("NoDigitsHere"), "must include a digit")
-	assert.Contains(t, PasswordProblems("A1"+strings.Repeat("x", 80)), "must be at most 72 characters")
-	assert.Len(t, PasswordProblems(""), 3)
+	assert.Contains(t, PasswordProblems("Password123"), "is too common; choose a stronger password")
+	assert.Contains(t, PasswordProblems("A1a"+strings.Repeat("x", 80)), "must be at most 72 characters")
+	assert.Len(t, PasswordProblems(""), 4)
+
+	assert.True(t, PasswordContainsPersonalInfo("Asha12345", "Asha Patil", "donor@example.org"))
+	assert.True(t, PasswordContainsPersonalInfo("MyDonor99", "Rohan", "donor@example.org"))
+	assert.False(t, PasswordContainsPersonalInfo("Strong-99Pass", "Asha Patil", "donor@example.org"))
+
+	assert.True(t, HasUnsafeText("<script>alert(1)</script>"))
+	assert.False(t, HasUnsafeText("Dr. Kavita Rao-Patil"))
 }
 
 func TestCollector(t *testing.T) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  PASSWORD_RULES, fieldErrorsFromApi, validateCampaignBasics, validateCampaignFunding, validateEmail, validateFile, validateLogin,
+  PASSWORD_RULES, fieldErrorsFromApi, passwordContainsPersonalInfo, passwordStrength, safeRedirectPath,
+  validateCampaignBasics, validateCampaignFunding, validateEmail, validateFile, validateLogin,
   validateNgo, validatePassword, validateProfile, validateRegister, validateReset, MAX_UPLOAD_BYTES, IMAGE_MIME_TYPES,
 } from './validators'
 import { daysLeftLabel, formatBytes } from './format'
@@ -10,15 +11,26 @@ describe('password rules (FR-1.1)', () => {
     expect(validatePassword('Passw0rd')).toBe('')
     expect(validatePassword('Ünïcode9Pass')).toBe('')
   })
-  it.each([['short1A', 'at least 8 characters'], ['alllowercase1', 'one uppercase letter'], ['NoDigitsHere', 'one digit']])('%s fails: %s', (pw, text) => {
+  it.each([
+    ['short1A', 'at least 8 characters'],
+    ['alllowercase1', 'one uppercase letter'],
+    ['ALLUPPERCASE1', 'one lowercase letter'],
+    ['NoDigitsHere', 'one digit'],
+  ])('%s fails: %s', (pw, text) => {
     expect(validatePassword(pw)).toContain(text)
   })
   it('lists every missing rule together', () => {
     expect(validatePassword('abc')).toMatch(/8 characters.*uppercase.*digit/)
     expect(validatePassword('')).toBe('Password is required')
   })
+  it('blocks common passwords and passwords containing personal info', () => {
+    expect(validatePassword('Password123')).toMatch(/too common/i)
+    expect(validatePassword('Asha99Pass', { name: 'Asha Patil', email: 'donor@example.org' })).toMatch(/name or email/i)
+    expect(passwordContainsPersonalInfo('MyDonor99', 'Rohan', 'donor@example.org')).toBe(true)
+    expect(passwordStrength('Strong-Pass99').score).toBe(4)
+  })
   it('exposes the rules for the live checklist', () => {
-    expect(PASSWORD_RULES.map((r) => r.id)).toEqual(['length', 'upper', 'digit'])
+    expect(PASSWORD_RULES.map((r) => r.id)).toEqual(['length', 'upper', 'lower', 'digit'])
   })
 })
 
@@ -27,13 +39,21 @@ describe('login and register validation', () => {
     expect(validateEmail('a@b.co')).toBe('')
     for (const bad of ['', 'plain', 'a@b', '@b.co', 'a b@c.de']) expect(validateEmail(bad)).not.toBe('')
   })
+  it('sanitizes post-login redirect paths against open redirects', () => {
+    expect(safeRedirectPath('/donations', '/donor')).toBe('/donations')
+    expect(safeRedirectPath('//evil.example/steal', '/donor')).toBe('/donor')
+    expect(safeRedirectPath('https://evil.example', '/donor')).toBe('/donor')
+    expect(safeRedirectPath('/login', '/donor')).toBe('/donor')
+  })
   it('login needs email and password', () => {
     expect(Object.keys(validateLogin({ email: '', password: '' }))).toEqual(['email', 'password'])
     expect(validateLogin({ email: 'a@b.co', password: 'x' })).toEqual({})
   })
-  it('register checks every field', () => {
-    expect(Object.keys(validateRegister({ name: ' ', email: 'x', password: 'abc', role: 'admin' })).sort()).toEqual(['email', 'name', 'password', 'role'])
-    expect(validateRegister({ name: 'Asha', email: 'a@b.co', password: 'Passw0rd', role: 'ngo_admin' })).toEqual({})
+  it('register checks every field including HTML in names and password confirmation', () => {
+    expect(Object.keys(validateRegister({ name: ' ', email: 'x', password: 'abc', confirm: '', role: 'admin' })).sort()).toEqual(['confirm', 'email', 'name', 'password', 'role'])
+    expect(validateRegister({ name: '<script>', email: 'a@b.co', password: 'Passw0rd', confirm: 'Passw0rd', role: 'donor' }).name).toMatch(/invalid characters/)
+    expect(validateRegister({ name: 'Asha', email: 'a@b.co', password: 'Passw0rd', confirm: 'Mismatch1', role: 'donor' }).confirm).toMatch(/do not match/)
+    expect(validateRegister({ name: 'Asha', email: 'a@b.co', password: 'Passw0rd', confirm: 'Passw0rd', role: 'ngo_admin' })).toEqual({})
   })
   it('reset needs matching passwords', () => {
     expect(validateReset({ password: 'Passw0rd', confirm: 'Passw0rd1' }).confirm).toMatch(/do not match/)

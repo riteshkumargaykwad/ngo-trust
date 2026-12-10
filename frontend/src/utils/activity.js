@@ -14,6 +14,9 @@ const LABELS = {
   'campaign.publish': 'Campaign published',
   'campaign.cover_upload': 'Campaign photo updated',
   'user.register': 'Account created',
+  'user.login': 'User signed in',
+  'user.account_locked': 'Account temporarily locked',
+  'user.password_reset': 'Password reset completed',
   'category.create': 'Category added',
 }
 

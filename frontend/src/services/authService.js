@@ -8,8 +8,10 @@ function storeSession(data) {
   return toUser(data.user)
 }
 
-export async function register({ name, email, password, role }) {
-  const { data } = await client.post('/auth/register', { name, email, password, role })
+export async function register({ name, email, password, role, website_url }) {
+  const body = { name, email, password, role }
+  if (website_url) body.website_url = website_url
+  const { data } = await client.post('/auth/register', body)
   return storeSession(data.data)
 }
 

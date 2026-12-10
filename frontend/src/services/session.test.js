@@ -40,6 +40,13 @@ describe('token store', () => {
     expect(tokenStore.getAccess()).toBeNull()
     expect(tokenStore.getRefresh()).toBeNull()
   })
+  it('stores the refresh token in sessionStorage when shared-device mode is chosen', () => {
+    tokenStore.setPersistent(false)
+    tokenStore.set({ access: 'A1', refresh: 'R-SESSION' })
+    expect(localStorage.getItem('trustngo.refresh')).toBeNull()
+    expect(sessionStorage.getItem('trustngo.refresh')).toBe('R-SESSION')
+    expect(tokenStore.getRefresh()).toBe('R-SESSION')
+  })
 })
 
 describe('api client: attaching the token', () => {

@@ -5,22 +5,79 @@ import { formatINR } from './format'
 export const PASSWORD_RULES = [
   { id: 'length', label: 'At least 8 characters', test: (p) => [...p].length >= 8 },
   { id: 'upper', label: 'One uppercase letter', test: (p) => /\p{Lu}/u.test(p) },
+  { id: 'lower', label: 'One lowercase letter', test: (p) => /\p{Ll}/u.test(p) },
   { id: 'digit', label: 'One digit', test: (p) => /\p{Nd}/u.test(p) },
 ]
 
+const COMMON_PASSWORDS = new Set([
+  'password1', 'password12', 'password123', 'password1234',
+  '12345678a', '123456789a', 'qwerty123', 'qwerty1234',
+  'welcome1', 'welcome123', 'admin123', 'admin1234',
+  'letmein1', 'iloveyou1', 'abc12345', 'trustngo1', 'india123',
+])
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function hasUnsafeText(value) {
+  const s = value ?? ''
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c === 60 || c === 62 || (c < 32 && c !== 9)) return true
+  }
+  return false
+}
+
+export function passwordContainsPersonalInfo(password, name = '', email = '') {
+  const low = (password ?? '').toLowerCase()
+  if (!low) return false
+  const local = (email ?? '').trim().split('@')[0]?.toLowerCase() ?? ''
+  if ([...local].length >= 3 && low.includes(local)) return true
+  for (const part of (name ?? '').toLowerCase().split(/\s+/)) {
+    if ([...part].length >= 3 && low.includes(part)) return true
+  }
+  return false
+}
+
+/** Scores a password from 0..4 for the live strength bar. */
+export function passwordStrength(password = '') {
+  if (!password) return { score: 0, label: '' }
+  if (COMMON_PASSWORDS.has(password.trim().toLowerCase())) return { score: 1, label: 'Weak (common password)' }
+  const len = [...password].length
+  const checks = PASSWORD_RULES.filter((r) => r.test(password)).length
+  const hasSymbol = /[^\p{L}\p{N}\s]/u.test(password)
+  if (len < 8 || checks < 3) return { score: 1, label: 'Weak' }
+  if (checks < 4) return { score: 2, label: 'Fair' }
+  if (len >= 12 && hasSymbol) return { score: 4, label: 'Strong' }
+  if (len >= 10 || hasSymbol) return { score: 3, label: 'Good' }
+  return { score: 2, label: 'Fair' }
+}
+
+/** Allows only internal single-slash app paths to prevent open-redirect attacks after login. */
+export function safeRedirectPath(candidate, fallback = '/') {
+  if (typeof candidate !== 'string') return fallback
+  const trimmed = candidate.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) return fallback
+  if (trimmed === '/login' || trimmed === '/register' || trimmed.startsWith('/login?') || trimmed.startsWith('/register?')) {
+    return fallback
+  }
+  return trimmed
+}
 
 export function validateEmail(email) {
   const v = (email ?? '').trim()
   if (!v) return 'Email is required'
-  if (!EMAIL.test(v)) return 'Enter a valid email address'
+  if (v.length > 254 || !EMAIL.test(v)) return 'Enter a valid email address'
   return ''
 }
 
-export function validatePassword(password) {
+export function validatePassword(password, { name = '', email = '' } = {}) {
   if (!password) return 'Password is required'
+  if (new TextEncoder().encode(password).length > 72) return 'Password must be at most 72 characters'
   const failed = PASSWORD_RULES.filter((r) => !r.test(password))
-  return failed.length ? `Password needs: ${failed.map((r) => r.label.toLowerCase()).join(', ')}` : ''
+  if (failed.length) return `Password needs: ${failed.map((r) => r.label.toLowerCase()).join(', ')}`
+  if (COMMON_PASSWORDS.has(password.trim().toLowerCase())) return 'This password is too common — choose a unique password'
+  if (passwordContainsPersonalInfo(password, name, email)) return 'Password must not contain your name or email'
+  return ''
 }
 
 /** Removes empty entries so callers can test `Object.keys(errors).length === 0`. */
@@ -32,11 +89,24 @@ export function validateLogin({ email, password }) {
   return compact({ email: validateEmail(email), password: password ? '' : 'Password is required' })
 }
 
-export function validateRegister({ name, email, password, role }) {
+export function validateRegister({ name, email, password, confirm, role }) {
+  const trimmedName = name?.trim() ?? ''
+  let nameError = ''
+  if (!trimmedName) nameError = 'Name is required'
+  else if (trimmedName.length > 100) nameError = 'Name must be at most 100 characters'
+  else if (hasUnsafeText(trimmedName)) nameError = 'Name contains invalid characters'
+
+  let confirmError = ''
+  if (confirm !== undefined) {
+    if (!confirm) confirmError = 'Please confirm your password'
+    else if (password && confirm !== password) confirmError = 'Passwords do not match'
+  }
+
   return compact({
-    name: !name?.trim() ? 'Name is required' : name.trim().length > 100 ? 'Name must be at most 100 characters' : '',
+    name: nameError,
     email: validateEmail(email),
-    password: validatePassword(password),
+    password: validatePassword(password, { name: trimmedName, email }),
+    confirm: confirmError,
     role: role === 'donor' || role === 'ngo_admin' ? '' : 'Choose how you will use Trust-NGO',
   })
 }
@@ -48,7 +118,7 @@ export function validateForgot({ email }) {
 export function validateReset({ password, confirm }) {
   return compact({
     password: validatePassword(password),
-    confirm: password && confirm !== password ? 'Passwords do not match' : '',
+    confirm: !confirm ? 'Please confirm your password' : password && confirm !== password ? 'Passwords do not match' : '',
   })
 }
 

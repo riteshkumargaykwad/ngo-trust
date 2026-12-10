@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/common/Button'
 import ErrorMessage from '../../components/common/ErrorMessage'
-import { TextField } from '../../components/common/Field'
+import PasswordField, { PasswordStrength } from '../../components/common/PasswordField'
 import { useToast } from '../../../context/ToastContext'
 import { resetPassword } from '../../../services/authService'
 import { useForm } from '../../../controllers/useForm'
@@ -55,8 +55,17 @@ export default function ResetPasswordPage() {
       <h1 className="text-2xl">Choose a new password</h1>
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
         {serverError && <ErrorMessage message={serverError} />}
-        <TextField label="New password" type="password" autoComplete="new-password" required hint="At least 8 characters, one uppercase letter and one digit." {...form.bind('password')} />
-        <TextField label="Confirm new password" type="password" autoComplete="new-password" required {...form.bind('confirm')} />
+        <div>
+          <PasswordField
+            label="New password"
+            autoComplete="new-password"
+            required
+            hint="At least 8 characters with uppercase, lowercase and a digit."
+            {...form.bind('password')}
+          />
+          <PasswordStrength password={form.values.password} />
+        </div>
+        <PasswordField label="Confirm new password" autoComplete="new-password" required {...form.bind('confirm')} />
         <Button type="submit" className="w-full" loading={submitting}>
           {submitting ? 'Saving…' : 'Change password'}
         </Button>

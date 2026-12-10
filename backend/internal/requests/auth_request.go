@@ -9,26 +9,37 @@ import (
 
 // RegisterRequest is the body of POST /auth/register (FR-1.1).
 type RegisterRequest struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Role     string `json:"role"`
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	Role       string `json:"role"`
+	WebsiteURL string `json:"website_url"` // anti-bot honeypot; must stay empty
 }
 
 // Validate normalizes the request and returns field errors.
 func (r *RegisterRequest) Validate() error {
+	if strings.TrimSpace(r.WebsiteURL) != "" {
+		return utils.BadRequest("Registration could not be completed.")
+	}
 	var c utils.Collector
 	r.Name = strings.TrimSpace(r.Name)
 	if c.Required("name", r.Name) {
 		c.MaxLen("name", r.Name, 100)
+		if utils.HasUnsafeText(r.Name) {
+			c.Add("name", "contains invalid characters")
+		}
 	}
 	if email, ok := utils.NormalizeEmail(r.Email); !ok {
 		c.Add("email", "must be a valid email address")
 	} else {
 		r.Email = email
 	}
-	for _, p := range utils.PasswordProblems(r.Password) {
+	problems := utils.PasswordProblems(r.Password)
+	for _, p := range problems {
 		c.Add("password", p)
+	}
+	if len(problems) == 0 && utils.PasswordContainsPersonalInfo(r.Password, r.Name, r.Email) {
+		c.Add("password", "must not contain your name or email")
 	}
 	if r.Role != models.RoleDonor && r.Role != models.RoleNGOAdmin {
 		c.Add("role", "must be donor or ngo_admin")
@@ -46,8 +57,12 @@ type LoginRequest struct {
 func (r *LoginRequest) Validate() error {
 	var c utils.Collector
 	r.Email = strings.ToLower(strings.TrimSpace(r.Email))
-	c.Required("email", r.Email)
-	c.Required("password", r.Password)
+	if c.Required("email", r.Email) {
+		c.MaxLen("email", r.Email, 254)
+	}
+	if c.Required("password", r.Password) {
+		c.MaxLen("password", r.Password, 256)
+	}
 	return c.Err()
 }
 

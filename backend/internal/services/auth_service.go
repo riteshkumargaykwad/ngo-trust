@@ -141,6 +141,8 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (*AuthR
 	if err != nil {
 		return nil, utils.AsAppError(err)
 	}
+	actor := models.Actor{ID: user.ID, Role: user.Role}
+	_ = s.audit.Record(ctx, AuditEntry{Actor: &actor, Action: "user.login", EntityType: "user", EntityID: user.ID.String()})
 	return res, nil
 }
 
@@ -151,11 +153,17 @@ func (s *AuthService) recordFailedLogin(ctx context.Context, user *models.User, 
 	}
 	user.FailedLoginCount++
 	user.LastFailedLoginAt = &now
+	locked := false
 	if user.FailedLoginCount >= MaxFailedLogins {
 		until := now.Add(LockoutDuration)
 		user.LockedUntil = &until
+		locked = true
 	}
 	_ = s.users.Save(ctx, user) // best effort: a failed save must not turn a 401 into a 500
+	if locked {
+		_ = s.audit.Record(ctx, AuditEntry{Action: "user.account_locked", EntityType: "user",
+			EntityID: user.ID.String(), After: map[string]any{"failed_count": user.FailedLoginCount}})
+	}
 }
 
 // issueSession creates an access token and a new refresh token in the given family.

@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Continue'
 $root     = Split-Path $PSScriptRoot -Parent
 $api      = Join-Path $root '.tmp\api.exe'
 $apiPort  = 18080
-$webPort  = 5173
+$webPort  = 5191
 $apiBase  = "http://127.0.0.1:$apiPort"
 $webBase  = "http://localhost:$webPort"
 $script:fail = 0
@@ -101,12 +101,12 @@ try {
   $env:PAYMENT_PROVIDER = 'mock'
   $env:MOCK_PAYMENT_SECRET = 'e2e-mock-payment-secret'
   $env:SMTP_HOST = '127.0.0.1'
-  $env:SMTP_PORT = '11025'
+  $env:SMTP_PORT = '11026'
   $env:EMAIL_WORKER_INTERVAL = '1s'
   $env:FRONTEND_URL = "http://localhost:$webPort"
   $mailFile = "$root\.tmp\mail.txt"
   Remove-Item $mailFile -ErrorAction SilentlyContinue
-  $sink = Start-Process -FilePath 'python' -ArgumentList @("`"$PSScriptRoot\smtp_sink.py`"", '11025', "`"$mailFile`"") -PassThru -WindowStyle Hidden -RedirectStandardError "$root\.tmp\sink.err"
+  $sink = Start-Process -FilePath 'python' -ArgumentList @("`"$PSScriptRoot\smtp_sink.py`"", '11026', "`"$mailFile`"") -PassThru -WindowStyle Hidden -RedirectStandardError "$root\.tmp\sink.err"
   $script:procs += $sink
   Start-Sleep -Milliseconds 800
   $apiProc = Start-Process -FilePath $api -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\.tmp\api.out" -RedirectStandardError "$root\.tmp\api.err"
@@ -415,6 +415,36 @@ try {
     $r = Http 'GET' "$webBase/src/$file"
     Step "page module compiles: $file" ($r.Status -eq 200)
   }
+  Write-Host '--- dashboards and admin lists'
+  $r = Http 'GET' "$api1/stats"
+  Step 'public stats need no sign-in and show the numbers' (($r.Status -eq 200) -and ((Json $r).data.active_campaigns -ge 1) -and ((Json $r).data.verified_ngos -ge 1)) $r.Body
+  $r = Http 'GET' "$api1/me/dashboard" (Auth $donorToken)
+  $dd = (Json $r).data
+  Step 'donor dashboard: total donated 250.50, one donation, 6 monthly points' (($r.Status -eq 200) -and ($dd.stats.total_donated -eq '250.50') -and ($dd.stats.donation_count -eq 1) -and ($dd.monthly.Count -eq 6)) $r.Body
+  Step 'donor dashboard is for donors only (NGO admin -> 403)' ((Http 'GET' "$api1/me/dashboard" (Auth $ngoToken)).Status -eq 403)
+  $r = Http 'GET' "$api1/me/ngo/dashboard" (Auth $ngoToken)
+  $nd = (Json $r).data
+  Step 'NGO dashboard: raised 250.50, 30 daily points, supporters link to the campaign' (($r.Status -eq 200) -and ($nd.stats.total_raised -eq '250.50') -and ($nd.daily.Count -eq 30) -and ($nd.recent[0].campaign_id -eq $campaignId)) $r.Body
+  $r = Http 'GET' "$api1/admin/dashboard" (Auth $adminToken)
+  $ad = (Json $r).data
+  Step 'admin dashboard: 30 daily points, activity feed, recent donations with donor identity' (($r.Status -eq 200) -and ($ad.daily.Count -eq 30) -and ($ad.activity.Count -ge 1) -and ($ad.recent_donations[0].donor.email)) $r.Body
+  Step 'admin dashboard counts the refund' ([decimal]$ad.stats.total_refunded -ge 750)
+  Step 'admin dashboard is for admins only (donor -> 403)' ((Http 'GET' "$api1/admin/dashboard" (Auth $donorToken)).Status -eq 403)
+  $r = Http 'GET' "$api1/admin/donations?status=refunded" (Auth $adminToken)
+  Step 'admin donation list filters by status' (($r.Status -eq 200) -and ((Json $r).data.Count -ge 1) -and ((Json $r).data[0].status -eq 'refunded'))
+  Step 'admin donation list rejects an unknown status -> 422' ((Http 'GET' "$api1/admin/donations?status=nope" (Auth $adminToken)).Status -eq 422)
+  $r = Http 'GET' "$api1/admin/campaigns?q=E2E%20eye%20camp%20$uniq" (Auth $adminToken)
+  Step 'admin campaign list finds the campaign' (($r.Status -eq 200) -and ((Json $r).meta.total -eq 1))
+  foreach ($route in '/donor', '/admin', '/admin/campaigns', '/admin/donations') {
+    $r = Http 'GET' "$webBase$route"
+    Step "SPA route $route serves the app shell" (($r.Status -eq 200) -and ($r.Body -match 'id="root"'))
+  }
+  foreach ($file in 'views/pages/donor/DonorDashboardPage.jsx', 'views/pages/admin/AdminDashboardPage.jsx', 'views/pages/admin/AdminDonationsPage.jsx', 'views/components/charts/DonationsLine.jsx') {
+    $r = Http 'GET' "$webBase/src/$file"
+    Step "page module compiles: $file" ($r.Status -eq 200)
+  }
+  $r = Http 'GET' "$webBase/images/hero-volunteers.jpg"
+  Step 'hero photo is served' (($r.Status -eq 200) -and ($r.Headers['content-type'] -match 'image/jpeg'))
   Write-Host '--- audit trail and logs'
   $audit = (& "$script:PgBin\psql.exe" -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -At -X -c "select string_agg(distinct action, ',' order by action) from audit_logs where entity_id in ('$ngoId','$campaignId')").Trim()
   Step "audit rows exist for the flow ($audit)" (($audit -match 'ngo.approve') -and ($audit -match 'ngo.create') -and ($audit -match 'campaign.publish') -and ($audit -match 'ngo.document_upload'))

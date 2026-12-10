@@ -8,7 +8,8 @@ $pidFile = Join-Path $dev 'pids.txt'
 $pgBin = 'C:\Program Files\PostgreSQL\18\bin'
 if (Test-Path (Join-Path $dev 'pgdata\PG_VERSION')) { & "$pgBin\pg_ctl.exe" stop -D (Join-Path $dev 'pgdata') -m fast *> $null }
 if (Test-Path $pidFile) {
-  foreach ($id in (Get-Content $pidFile)) { if ($id) { try { Stop-Process -Id ([int]$id) -Force -ErrorAction Stop } catch {} } }
+  # only stop processes that are still ours: a stale pid file must never kill an unrelated program that reused a pid
+  foreach ($id in (Get-Content $pidFile)) { if ($id) { $proc = Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue; if ($proc -and $proc.ProcessName -in 'postgres', 'api', 'python', 'node') { try { Stop-Process -Id $proc.Id -Force -ErrorAction Stop } catch {} } } }
   Remove-Item $pidFile -Force
 }
 # vite starts a child process of its own

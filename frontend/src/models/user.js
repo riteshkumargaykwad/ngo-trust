@@ -13,7 +13,8 @@ export const ROLE_LABELS = {
 /** Where a user lands after logging in. */
 export function homePathForRole(role) {
   if (role === ROLES.NGO_ADMIN) return '/ngo'
-  if (role === ROLES.PLATFORM_ADMIN) return '/admin/ngos'
+  if (role === ROLES.PLATFORM_ADMIN) return '/admin'
+  if (role === ROLES.DONOR) return '/donor'
   return '/'
 }
 

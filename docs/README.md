@@ -50,5 +50,14 @@ Code delivered in Phase 3: register, login, refresh, logout and password reset; 
 
 Code delivered in Phase 4: payment providers (mock and Razorpay test mode), donate, verify and webhook with one atomic success step, proportional allocation, PDF receipts with QR code, email outbox worker with retries over SMTP, monthly gifts with a recurring job, admin refund, matching React pages (donate box, payment window, My donations, pay-later page).
 
+## Dashboards and UI polish
+| Doc | Purpose |
+|---|---|
+| [design/ui-style-guide.md](design/ui-style-guide.md) | Section 9 (motion tokens, reduced motion, image rules) and section 10 (the donor, NGO and platform-admin dashboards) |
+| [test-reports/dashboards-and-polish.md](test-reports/dashboards-and-polish.md) | Results and the visual review |
+| [api/openapi.yaml](api/openapi.yaml) | `/me/dashboard`, `/me/ngo/dashboard`, `/admin/dashboard`, `/admin/donations`, `/admin/campaigns`, `/stats` |
+
+Delivered: donor, NGO and platform-admin dashboards; admin pages for campaigns and donations (with refund); a redesigned home page (photo hero, live numbers, journey, category chips); page transitions, scroll reveals, counting numbers, growing progress bars, shimmer skeletons; 17 realistic demo campaigns with photographs and about 900 demo donations.
+
 ## Verification
 Run `python scripts/verify_phase1.py` (Phase 1, regenerates the traceability matrix) and `powershell -File scripts/verify_all.ps1` (everything, all phases).

@@ -95,6 +95,14 @@ var rbacMatrix = map[string]access{
 	"POST /api/v1/subscriptions":              donorOnly,
 	"GET /api/v1/subscriptions":               donorOnly,
 	"POST /api/v1/subscriptions/:id/cancel":   donorOnly,
+
+	// dashboards and admin lists
+	"GET /api/v1/stats":            public,
+	"GET /api/v1/me/dashboard":     donorOnly,
+	"GET /api/v1/me/ngo/dashboard": ngoOnly,
+	"GET /api/v1/admin/dashboard":  adminOnly,
+	"GET /api/v1/admin/donations":  adminOnly,
+	"GET /api/v1/admin/campaigns":  adminOnly,
 }
 
 func TestRBACMatrix(t *testing.T) { // AC3.5

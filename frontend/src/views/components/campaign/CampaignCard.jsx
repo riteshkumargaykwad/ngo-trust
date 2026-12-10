@@ -1,32 +1,44 @@
 import { Link } from 'react-router-dom'
 import { ImageOff } from 'lucide-react'
+import clsx from 'clsx'
 import Card from '../common/Card'
 import StatusChip from '../common/StatusChip'
 import VerifiedBadge from '../common/VerifiedBadge'
 import ProgressBar from './ProgressBar'
 import { formatINR, daysLeftLabel } from '../../../utils/format'
 
-/** One campaign in a list (style guide: card, progress bar, status chip, verified badge). */
-export default function CampaignCard({ campaign }) {
+/**
+ * One campaign in a list (style guide: card, progress bar, status chip, verified badge).
+ * The photo zooms slightly on hover; `index` staggers the entrance of a grid of cards.
+ */
+export default function CampaignCard({ campaign, index = 0 }) {
   const c = campaign
   return (
-    <Card as="article" padding="md" className="flex h-full flex-col overflow-hidden !p-0">
-      <Link to={`/campaigns/${c.id}`} className="block text-neutral-900 hover:text-neutral-900" aria-label={`${c.title}, open campaign`}>
+    <Card
+      as="article"
+      padding="md"
+      interactive
+      className={clsx('group relative flex h-full animate-fade-up flex-col overflow-hidden !p-0')}
+      style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
+    >
+      <Link to={`/campaigns/${c.id}`} className="relative block overflow-hidden text-neutral-900 hover:text-neutral-900" aria-label={`${c.title}, open campaign`}>
         {c.coverUrl ? (
-          <img src={c.coverUrl} alt="" loading="lazy" className="h-40 w-full object-cover" />
+          <img src={c.coverUrl} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105" />
         ) : (
-          <div className="flex h-40 w-full items-center justify-center bg-primary-50 text-neutral-500" aria-hidden="true">
+          <div className="flex aspect-[16/10] w-full items-center justify-center bg-primary-50 text-neutral-500" aria-hidden="true">
             <ImageOff className="h-8 w-8" />
           </div>
         )}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-neutral-900/40 to-transparent" aria-hidden="true" />
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          {c.category && <span className="rounded-full bg-neutral-50 px-2 py-0.5 text-xs text-neutral-700">{c.category.name}</span>}
+          {c.category && <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-medium text-primary-700">{c.category.name}</span>}
           {c.status !== 'active' && <StatusChip entity="campaign" value={c.status} />}
         </div>
         <h3 className="text-lg leading-snug">
-          <Link to={`/campaigns/${c.id}`} className="text-neutral-900 hover:text-primary-700">
+          {/* the ::after makes the whole card one click target, not just the title text */}
+          <Link to={`/campaigns/${c.id}`} className="text-neutral-900 after:absolute after:inset-0 after:content-[''] hover:text-primary-700">
             {c.title}
           </Link>
         </h3>

@@ -20,6 +20,10 @@ type DonationRepository interface {
 	GetByOrderID(ctx context.Context, orderID string) (*models.Donation, error)
 	Save(ctx context.Context, d *models.Donation) error
 	ListByDonor(ctx context.Context, donorID uuid.UUID, page utils.Page) ([]models.Donation, int64, error)
+	// ListAll is the admin view: every donation, optionally of one status, newest first.
+	ListAll(ctx context.Context, status string, page utils.Page) ([]models.Donation, int64, error)
+	// ListRecentByNGO returns the latest successful donations to an NGO's campaigns.
+	ListRecentByNGO(ctx context.Context, ngoID uuid.UUID, limit int) ([]models.Donation, error)
 	// NextReceiptNo returns the next number of the gap-free-per-year receipt sequence.
 	NextReceiptNo(ctx context.Context) (string, error)
 }
@@ -88,4 +92,31 @@ func (r *GormDonationRepository) NextReceiptNo(ctx context.Context) (string, err
 		return "", wrap(err)
 	}
 	return no, nil
+}
+
+func (r *GormDonationRepository) ListAll(ctx context.Context, status string, page utils.Page) ([]models.Donation, int64, error) {
+	q := conn(ctx, r.db).Model(&models.Donation{})
+	if status != "" {
+		q = q.Where("status = ?", status)
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, wrap(err)
+	}
+	var out []models.Donation
+	err := q.Preload("Campaign").Preload("Donor").
+		Order("created_at DESC, id DESC").Limit(page.Limit).Offset(page.Offset()).Find(&out).Error
+	if err != nil {
+		return nil, 0, wrap(err)
+	}
+	return out, total, nil
+}
+
+func (r *GormDonationRepository) ListRecentByNGO(ctx context.Context, ngoID uuid.UUID, limit int) ([]models.Donation, error) {
+	var out []models.Donation
+	err := conn(ctx, r.db).Preload("Campaign").Preload("Donor").
+		Joins("JOIN campaigns ON campaigns.id = donations.campaign_id").
+		Where("campaigns.ngo_id = ? AND donations.status = ?", ngoID, models.DonationSuccess).
+		Order("donations.paid_at DESC, donations.id DESC").Limit(limit).Find(&out).Error
+	return out, wrap(err)
 }

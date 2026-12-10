@@ -123,3 +123,46 @@ export function sampleSubscription(overrides = {}) {
     status: 'active', nextChargeAt: '2026-06-10T10:00:00Z', createdAt: '2026-05-10T10:00:00Z', ...overrides,
   }
 }
+const days = (n, amount = 0) => Array.from({ length: n }, (_, i) => ({ day: `2026-05-${String(i + 1).padStart(2, '0')}`, amount: i === n - 1 ? amount : 0, count: i === n - 1 && amount ? 1 : 0 }))
+
+/** What services/dashboardService.fetchDonorDashboard returns. */
+export function sampleDonorDashboard(overrides = {}) {
+  return {
+    stats: { totalDonated: 7500, donationCount: 3, campaignsSupported: 2, activeMonthlyGifts: 1, monthlyCommitment: 500 },
+    byCategory: [{ id: 'cat1', name: 'Eye-care', amount: 5000, count: 2 }, { id: 'cat2', name: 'Education', amount: 2500, count: 1 }],
+    monthly: [{ day: '2026-01-01', amount: 0, count: 0 }, { day: '2026-02-01', amount: 2500, count: 1 }, { day: '2026-03-01', amount: 5000, count: 2 }],
+    recent: [sampleDonation({ id: 'r1', status: 'success', receiptNo: 'TN-2026-000001', paidAt: '2026-05-10T10:00:00Z', checkout: null })],
+    subscriptions: [sampleSubscription()],
+    ...overrides,
+  }
+}
+
+/** What services/dashboardService.fetchAdminDashboard returns. */
+export function sampleAdminDashboard(overrides = {}) {
+  return {
+    stats: {
+      donors: 12, ngoAdmins: 9, ngosPending: 2, ngosVerified: 8, ngosRejected: 1, campaignsDraft: 1, campaignsActive: 16, campaignsCompleted: 2, campaignsClosed: 1,
+      totalRaised: 1250000, totalRefunded: 2000, donationCount: 240, donationCount30d: 80, donated30d: 480000, activeMonthlyGifts: 3,
+    },
+    daily: days(30, 15000),
+    topCampaigns: [{ id: 'c1', name: 'Eye camp for 500 people', amount: 90000, count: 20 }, { id: 'c2', name: 'School books drive', amount: 40000, count: 9 }],
+    categories: [{ id: 'cat1', name: 'Eye-care', amount: 120000, count: 3 }, { id: 'cat2', name: 'Education', amount: 0, count: 0 }],
+    pendingNgos: [{ id: 'n9', name: 'Seva Sankalp Foundation', city: 'Aurangabad', owner: { name: 'Pooja', email: 'pooja@example.org' }, createdAt: '2026-05-01T10:00:00Z' }],
+    pendingTotal: 2,
+    recentDonations: [{ ...sampleDonation({ id: 'a1', status: 'success', amount: '1500.00', checkout: null }), donor: { name: 'Rohan Mehta', email: 'rohan@example.org' } }],
+    activity: [{ id: 3, action: 'donation.success', entityType: 'donation', entityId: 'a1', actorRole: 'donor', createdAt: new Date().toISOString() }, { id: 2, action: 'ngo.approve', entityType: 'ngo', entityId: 'n1', actorRole: 'platform_admin', createdAt: new Date().toISOString() }],
+    ...overrides,
+  }
+}
+
+/** What services/dashboardService.fetchNgoDashboard returns. */
+export function sampleNgoDashboard(overrides = {}) {
+  return {
+    ngo: { id: 'n1', name: 'Helping Hands', status: 'verified', verified: true },
+    stats: { campaignsDraft: 1, campaignsActive: 2, campaignsCompleted: 0, campaignsClosed: 0, totalRaised: 40000, totalTarget: 200000, donationCount: 12, donorCount: 9, raised30d: 15000 },
+    daily: days(30, 5000),
+    campaigns: [{ id: 'c1', name: 'Eye camp for 500 people', amount: 30000, count: 8 }],
+    recent: [{ id: 'd1', donorName: 'Anonymous', campaignId: 'c1', campaignTitle: 'Eye camp for 500 people', amount: 2000, paidAt: new Date().toISOString() }],
+    ...overrides,
+  }
+}

@@ -1,5 +1,6 @@
 import { forwardRef, useId } from 'react'
 import clsx from 'clsx'
+import { ChevronDown } from 'lucide-react'
 
 const CONTROL =
   'block w-full rounded border bg-white px-3 py-2 text-base text-neutral-900 placeholder:text-neutral-500 ' +
@@ -91,22 +92,26 @@ export const SelectField = forwardRef(function SelectField(
   const id = idProp || auto
   return (
     <FieldShell id={id} label={label} hint={hint} error={error} required={required} className={className}>
-      <select
-        ref={ref}
-        id={id}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
-        className={clsx(CONTROL, error ? 'border-danger' : 'border-neutral-200')}
-        {...rest}
-      >
-        {placeholder !== undefined && <option value="">{placeholder}</option>}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      {/* The wrapper is one line high (plus 4px so the focus ring is not cut) and clips the rest: some embedded browsers draw the native arrow as extra text on a second line. */}
+      <div className="relative -m-1 h-[50px] overflow-hidden p-1">
+        <select
+          ref={ref}
+          id={id}
+          required={required}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, hint, error)}
+          className={clsx(CONTROL, 'h-[42px] appearance-none overflow-hidden whitespace-nowrap pr-9 leading-6', error ? 'border-danger' : 'border-neutral-200')}
+          {...rest}
+        >
+          {placeholder !== undefined && <option value="">{placeholder}</option>}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+      </div>
     </FieldShell>
   )
 })

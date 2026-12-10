@@ -8,6 +8,8 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import FileUpload from '../../components/common/FileUpload'
 import { SelectField } from '../../components/common/Field'
 import Skeleton from '../../components/common/Skeleton'
+import DashboardHeader from '../../components/dashboard/DashboardHeader'
+import NgoInsights from '../../components/dashboard/NgoInsights'
 import StatusChip from '../../components/common/StatusChip'
 import { useMyCampaigns, usePublishCampaign } from '../../../controllers/useCampaigns'
 import { useMyNgo, useUploadDocument } from '../../../controllers/useMyNgo'
@@ -201,7 +203,13 @@ export default function NgoDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1>{ngo.name}</h1>
+      <DashboardHeader
+        eyebrow="NGO dashboard"
+        title={ngo.name}
+        subtitle={ngo.status === 'verified' ? 'Run your campaigns, watch donations arrive and keep your supporters informed.' : 'Complete your verification to start fundraising.'}
+      />
+
+      {ngo.status === 'verified' && <NgoInsights />}
 
       <Card as="section" padding="lg" aria-labelledby="status-title">
         <div className="flex flex-wrap items-center gap-3">

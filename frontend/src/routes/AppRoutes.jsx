@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import PublicLayout from '../views/layouts/PublicLayout'
 import AuthLayout from '../views/layouts/AuthLayout'
 import DashboardLayout from '../views/layouts/DashboardLayout'
@@ -15,6 +15,10 @@ import NgoDashboardPage from '../views/pages/ngo/NgoDashboardPage'
 import NgoRegisterPage from '../views/pages/ngo/NgoRegisterPage'
 import CampaignFormPage from '../views/pages/ngo/CampaignFormPage'
 import NgoReviewPage from '../views/pages/admin/NgoReviewPage'
+import AdminDashboardPage from '../views/pages/admin/AdminDashboardPage'
+import AdminDonationsPage from '../views/pages/admin/AdminDonationsPage'
+import AdminCampaignsPage from '../views/pages/admin/AdminCampaignsPage'
+import DonorDashboardPage from '../views/pages/donor/DonorDashboardPage'
 import MyDonationsPage from '../views/pages/donor/MyDonationsPage'
 import PayPage from '../views/pages/donor/PayPage'
 import { GuestOnlyRoute, ProtectedRoute } from './ProtectedRoute'
@@ -52,6 +56,7 @@ export default function AppRoutes() {
 
       <Route element={<ProtectedRoute roles={[ROLES.DONOR]} />}>
         <Route element={<DashboardLayout />}>
+          <Route path="donor" element={<DonorDashboardPage />} />
           <Route path="donations" element={<MyDonationsPage />} />
           <Route path="pay/:donationId" element={<PayPage />} />
         </Route>
@@ -68,8 +73,10 @@ export default function AppRoutes() {
 
       <Route element={<ProtectedRoute roles={[ROLES.PLATFORM_ADMIN]} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="admin" element={<Navigate to="/admin/ngos" replace />} />
+          <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="admin/ngos" element={<NgoReviewPage />} />
+          <Route path="admin/campaigns" element={<AdminCampaignsPage />} />
+          <Route path="admin/donations" element={<AdminDonationsPage />} />
         </Route>
       </Route>
     </Routes>

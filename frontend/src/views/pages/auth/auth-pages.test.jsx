@@ -3,21 +3,24 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AppRoutes from '../../../routes/AppRoutes'
 import { ApiError } from '../../../services/apiClient'
-import { DONOR, NGO_ADMIN, makeAuth, renderWithLiveAuth, renderWithProviders } from '../../../test/render'
+import { DONOR, NGO_ADMIN, makeAuth, renderWithLiveAuth, renderWithProviders, sampleDonorDashboard } from '../../../test/render'
 
 vi.mock('../../../services/campaignService')
 vi.mock('../../../services/ngoService')
 vi.mock('../../../services/authService')
+vi.mock('../../../services/dashboardService')
 
 import * as authService from '../../../services/authService'
 import * as campaignService from '../../../services/campaignService'
 import * as ngoService from '../../../services/ngoService'
+import * as dashboardService from '../../../services/dashboardService'
 
 beforeEach(() => {
   vi.resetAllMocks()
   campaignService.fetchCategories.mockResolvedValue([])
   campaignService.listCampaigns.mockResolvedValue({ items: [], meta: { total: 0, total_pages: 0 } })
   ngoService.fetchMyNgo.mockResolvedValue(null)
+  dashboardService.fetchDonorDashboard.mockResolvedValue(sampleDonorDashboard())
 })
 
 const type = async (label, text) => userEvent.type(await screen.findByLabelText(label), text)
@@ -95,7 +98,7 @@ describe('Login page', () => {
     await type(/email/i, 'asha@example.org')
     await type(/password/i, 'Passw0rd')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
-    expect(await screen.findByRole('heading', { name: 'Campaigns' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /welcome back, asha/i })).toBeInTheDocument()
   })
 })
 describe('Register page', () => {

@@ -127,7 +127,9 @@ describe('My donations page', () => {
 })
 
 describe('Monthly gifts', () => {
-  beforeEach(() => donationService.listMyDonations.mockResolvedValue({ items: [], meta: meta(0) }))
+  beforeEach(() => {
+    donationService.listMyDonations.mockResolvedValue({ items: [], meta: meta(0) })
+  })
 
   it('explains how to start one when there are none', async () => {
     open('/donations')

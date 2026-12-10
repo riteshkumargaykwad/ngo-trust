@@ -46,10 +46,18 @@ npm run dev              # http://localhost:5173 (proxies /api and /healthz to :
 
 ### Option C: Windows, no Docker (one command)
 ```powershell
-powershell -File scripts/dev_start.ps1 -Seed    # starts PostgreSQL, API, mail catcher and web app; creates demo data
+powershell -File scripts/dev_start.ps1 -Seed    # starts PostgreSQL, API, mail catcher and web app, then fills it with demo data
 powershell -File scripts/dev_stop.ps1            # stops everything (data is kept; add -Reset to wipe it)
 ```
-Open http://localhost:5180. Receipt emails are written to `.dev/mail.txt`. Demo accounts: `admin@demo.test` / `Admin-Demo-Passw0rd1`, `ngo@demo.test` and `donor@demo.test` / `Demo-Passw0rd1`. Needs Go, Node 22, Python 3 and PostgreSQL 15+ (the script expects it in `C:\Program Files\PostgreSQL\18`).
+Open http://localhost:5180. `-Seed` creates 9 verified NGOs with 17 live campaigns across all 8 categories (each with a photo), 3 NGOs waiting for review and 1 rejected, 12 donors and about 900 real donations (through the practice payment gateway) spread over the last 45 days, plus failed, unpaid and refunded ones. Receipt emails are written to `.dev/mail.txt`. Needs Go, Node 22, Python 3 and PostgreSQL 15+ (the script expects it in `C:\Program Files\PostgreSQL\18`).
+
+| Role | Log in with | Lands on |
+|---|---|---|
+| Platform admin | `admin@demo.test` / `Admin-Demo-Passw0rd1` | Platform overview (`/admin`): NGO review, campaigns, donations and refunds |
+| NGO admin | `ngo.aarogya@demo.test` (also `ngo@demo.test`, `ngo.vidyadeep@demo.test` ...) / `Demo-Passw0rd1` | NGO dashboard (`/ngo`) |
+| Donor | `donor@demo.test` / `Demo-Passw0rd1` | Donor dashboard (`/donor`) |
+
+The demo photos are in `demo/images` (generated, no people are real); `demo/demo-data.json` holds the NGOs, campaigns and donors, and `scripts/seed_demo.ps1` can be re-run safely against a running instance.
 
 ### Try the Phase 4 demo (donations)
 1. Complete the Phase 3 demo below first, so a published campaign exists.

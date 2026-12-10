@@ -76,9 +76,9 @@ export default function CampaignDetailPage() {
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {c.coverUrl ? (
-            <img src={c.coverUrl} alt={`Cover for ${c.title}`} className="h-64 w-full rounded object-cover md:h-80" />
+            <img src={c.coverUrl} alt={`Cover for ${c.title}`} className="aspect-[16/9] w-full animate-fade-in rounded-lg object-cover shadow-md" />
           ) : (
-            <div className="flex h-64 w-full items-center justify-center rounded bg-primary-50 text-neutral-500 md:h-80" aria-hidden="true">
+            <div className="flex aspect-[16/9] w-full items-center justify-center rounded-lg bg-primary-50 text-neutral-500" aria-hidden="true">
               <ImageOff className="h-10 w-10" />
             </div>
           )}
@@ -103,7 +103,7 @@ export default function CampaignDetailPage() {
           </section>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <Card padding="lg" className="space-y-4">
             <div>
               <p className="text-3xl font-semibold text-neutral-900 tabular">{formatINR(c.raisedAmount)}</p>

@@ -44,6 +44,13 @@ npm install
 npm run dev              # http://localhost:5173 (proxies /api and /healthz to :8080)
 ```
 
+### Option C: Windows, no Docker (one command)
+```powershell
+powershell -File scripts/dev_start.ps1 -Seed    # starts PostgreSQL, API, mail catcher and web app; creates demo data
+powershell -File scripts/dev_stop.ps1            # stops everything (data is kept; add -Reset to wipe it)
+```
+Open http://localhost:5180. Receipt emails are written to `.dev/mail.txt`. Demo accounts: `admin@demo.test` / `Admin-Demo-Passw0rd1`, `ngo@demo.test` and `donor@demo.test` / `Demo-Passw0rd1`. Needs Go, Node 22, Python 3 and PostgreSQL 15+ (the script expects it in `C:\Program Files\PostgreSQL\18`).
+
 ### Try the Phase 4 demo (donations)
 1. Complete the Phase 3 demo below first, so a published campaign exists.
 2. **Register** as a *Donor* (a separate account), open the campaign and choose a tier or type an amount. Tick *Give anonymously* or *Make this a monthly gift* if you like.

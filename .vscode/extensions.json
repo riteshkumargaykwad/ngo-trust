@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "golang.go",
+    "dbaeumer.vscode-eslint",
+    "bradlc.vscode-tailwindcss",
+    "ms-vscode.powershell",
+    "humao.rest-client"
+  ]
+}

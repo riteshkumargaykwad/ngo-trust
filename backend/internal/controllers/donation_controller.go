@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/trust-ngo/backend/internal/middleware"
@@ -100,8 +101,15 @@ func (ctl *DonationController) Receipt(c *gin.Context) {
 		responses.Error(c, err)
 		return
 	}
-	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="receipt-%s.pdf"`, *d.ReceiptNo))
+	disp := "attachment"
+	if c.Query("inline") == "1" {
+		disp = "inline"
+	}
+	c.Header("Content-Disposition", fmt.Sprintf(`%s; filename="receipt-%s.pdf"`, disp, *d.ReceiptNo))
+	c.Header("Content-Length", strconv.Itoa(len(b)))
 	c.Header("Cache-Control", "private, no-store")
+	c.Header("X-Frame-Options", "SAMEORIGIN")
+	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; object-src 'self' blob:; frame-ancestors 'self'")
 	c.Data(200, "application/pdf", b)
 }
 

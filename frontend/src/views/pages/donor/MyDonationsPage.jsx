@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, HandHeart } from 'lucide-react'
+import { Download, ExternalLink, HandHeart } from 'lucide-react'
 import Button from '../../components/common/Button'
 import Card from '../../components/common/Card'
 import EmptyState from '../../components/common/EmptyState'
@@ -9,7 +9,7 @@ import Modal from '../../components/common/Modal'
 import Pagination from '../../components/common/Pagination'
 import Skeleton from '../../components/common/Skeleton'
 import StatusChip from '../../components/common/StatusChip'
-import { useCancelSubscription, useMyDonations, useSubscriptions, saveReceipt } from '../../../controllers/useDonation'
+import { useCancelSubscription, useMyDonations, useSubscriptions, openReceipt, saveReceipt } from '../../../controllers/useDonation'
 import { useToast } from '../../../context/ToastContext'
 import { hasReceipt } from '../../../models/donation'
 import { formatDate, formatINR } from '../../../utils/format'
@@ -26,22 +26,43 @@ function ListSkeleton() {
 
 function ReceiptButton({ donation }) {
   const toast = useToast()
-  const [busy, setBusy] = useState(false)
-  async function onClick() {
-    setBusy(true)
+  const [busy, setBusy] = useState('')
+  async function onAction(mode) {
+    setBusy(mode)
     try {
-      await saveReceipt(donation)
+      if (mode === 'open') await openReceipt(donation)
+      else await saveReceipt(donation)
     } catch (err) {
-      toast.error(err.message || 'We could not download the receipt. Please try again.')
+      toast.error(err.message || 'We could not open the receipt. Please try again.')
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
   return (
-    <Button variant="secondary" size="sm" loading={busy} onClick={onClick} aria-label={`Download receipt ${donation.receiptNo}`}>
-      <Download className="h-4 w-4" aria-hidden="true" />
-      Receipt
-    </Button>
+    <div className="inline-flex items-center justify-end gap-1.5">
+      <Button
+        variant="ghost"
+        size="sm"
+        loading={busy === 'open'}
+        disabled={Boolean(busy)}
+        onClick={() => onAction('open')}
+        aria-label={`View receipt ${donation.receiptNo}`}
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        View
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        loading={busy === 'save'}
+        disabled={Boolean(busy)}
+        onClick={() => onAction('save')}
+        aria-label={`Download receipt ${donation.receiptNo}`}
+      >
+        <Download className="h-4 w-4" aria-hidden="true" />
+        Receipt
+      </Button>
+    </div>
   )
 }
 

@@ -49,5 +49,7 @@ export async function rejectNgo(id, reason) {
 export async function fetchDocumentObjectUrl(downloadUrl) {
   const path = downloadUrl.replace(/^\/api\/v1/, '')
   const { data } = await client.get(path, { responseType: 'blob' })
-  return URL.createObjectURL(data)
+  const url = URL.createObjectURL(data)
+  setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000)
+  return url
 }

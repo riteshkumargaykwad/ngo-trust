@@ -29,6 +29,8 @@ func TestReceipt_ContainsEveryField(t *testing.T) {
 		assert.Contains(t, s, want)
 	}
 	assert.Contains(t, s, "/Subtype /Image", "QR code image is embedded")
+	assert.Contains(t, s, "/ColorSpace /DeviceRGB", "QR code uses standard 8-bit DeviceRGB")
+	assert.Contains(t, s, "/BitsPerComponent 8")
 }
 
 func TestReceipt_RefundedStatus(t *testing.T) {

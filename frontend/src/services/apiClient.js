@@ -22,10 +22,25 @@ const client = axios.create({
   headers: { Accept: 'application/json' },
 })
 
+function extractErrorBody(data) {
+  if (!data) return null
+  if (typeof data === 'object' && !(data instanceof ArrayBuffer) && !(typeof Blob !== 'undefined' && data instanceof Blob)) {
+    return data.error || null
+  }
+  if (data instanceof ArrayBuffer) {
+    try {
+      return JSON.parse(new TextDecoder().decode(data))?.error || null
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 /** Turns any axios failure into an ApiError with a plain-language message. */
 export function toApiError(error) {
   if (error?.response) {
-    const body = error.response.data?.error
+    const body = extractErrorBody(error.response.data)
     return new ApiError({
       status: error.response.status,
       code: body?.code || 'UNKNOWN',

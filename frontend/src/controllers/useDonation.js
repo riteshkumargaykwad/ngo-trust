@@ -62,15 +62,41 @@ export function useMockPay() {
   return useMutation({ mutationFn: ({ donationId, outcome }) => paymentService.mockPay(donationId, outcome) })
 }
 
+// Keep object URLs alive for 5 minutes so browser "Open / Save" bars and antivirus scans
+// never hit a revoked blob: URL before the file is written or opened.
+const RECEIPT_URL_TTL_MS = 5 * 60 * 1000
+
+function pdfBlobUrl(raw) {
+  const pdfBlob = raw?.type === 'application/pdf' ? raw : new Blob([raw], { type: 'application/pdf' })
+  const url = URL.createObjectURL(pdfBlob)
+  setTimeout(() => URL.revokeObjectURL(url), RECEIPT_URL_TTL_MS)
+  return url
+}
+
+function triggerFileSave(url, filename) {
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.rel = 'noopener'
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  setTimeout(() => a.remove(), 1000)
+}
+
 /** Downloads a receipt PDF and hands it to the browser as a file save. */
 export async function saveReceipt(donation) {
   const blob = await donationService.downloadReceipt(donation.id)
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `receipt-${donation.receiptNo ?? donation.id}.pdf`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const url = pdfBlobUrl(blob)
+  triggerFileSave(url, `receipt-${donation.receiptNo ?? donation.id}.pdf`)
+}
+
+/** Opens a receipt PDF directly in a new browser tab (falls back to download if popups are blocked). */
+export async function openReceipt(donation) {
+  const blob = await donationService.downloadReceipt(donation.id)
+  const url = pdfBlobUrl(blob)
+  const win = typeof window !== 'undefined' ? window.open(url, '_blank', 'noopener') : null
+  if (!win) {
+    triggerFileSave(url, `receipt-${donation.receiptNo ?? donation.id}.pdf`)
+  }
 }

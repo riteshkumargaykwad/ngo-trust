@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, FlaskConical, XCircle } from 'lucide-react'
+import { ExternalLink, CheckCircle2, FlaskConical, XCircle } from 'lucide-react'
 import Button from '../common/Button'
 import Modal from '../common/Modal'
-import { useMockPay, useRefreshAfterPayment, useVerifyPayment, saveReceipt } from '../../../controllers/useDonation'
+import { useMockPay, useRefreshAfterPayment, useVerifyPayment, openReceipt, saveReceipt } from '../../../controllers/useDonation'
 import { useAuth } from '../../../controllers/useAuth'
 import { useToast } from '../../../context/ToastContext'
 import { openRazorpay, PaymentCancelledError } from '../../../utils/razorpay'
@@ -25,7 +25,7 @@ export default function CheckoutDialog({ donation, open, onClose }) {
   const [phase, setPhase] = useState('ready')
   const [message, setMessage] = useState('')
   const [paid, setPaid] = useState(null)
-  const [downloading, setDownloading] = useState(false)
+  const [downloading, setDownloading] = useState('')
   const lastId = useRef(donation?.id)
 
   // A different donation starts from the beginning.
@@ -96,14 +96,15 @@ export default function CheckoutDialog({ donation, open, onClose }) {
     }
   }
 
-  async function onDownload() {
-    setDownloading(true)
+  async function onReceipt(mode) {
+    setDownloading(mode)
     try {
-      await saveReceipt(paid)
+      if (mode === 'open') await openReceipt(paid)
+      else await saveReceipt(paid)
     } catch (err) {
-      toast.error(err.message || 'We could not download the receipt. Try again from My donations.')
+      toast.error(err.message || 'We could not open the receipt. Try again from My donations.')
     } finally {
-      setDownloading(false)
+      setDownloading('')
     }
   }
 
@@ -122,7 +123,11 @@ export default function CheckoutDialog({ donation, open, onClose }) {
         <Link to="/donations" onClick={onClose}>
           <Button variant="secondary">View my donations</Button>
         </Link>
-        <Button loading={downloading} onClick={onDownload}>
+        <Button variant="secondary" loading={downloading === 'open'} disabled={Boolean(downloading)} onClick={() => onReceipt('open')}>
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          View receipt
+        </Button>
+        <Button loading={downloading === 'save'} disabled={Boolean(downloading)} onClick={() => onReceipt('save')}>
           Download receipt
         </Button>
       </>

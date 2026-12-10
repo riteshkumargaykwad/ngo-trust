@@ -56,12 +56,19 @@ describe('My donations page', () => {
     expect(pay.map((a) => a.getAttribute('href'))).toEqual(['/pay/d2', '/pay/d3'])
   })
 
-  it('downloads a receipt', async () => {
+  it('downloads or views a receipt in a new tab', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => ({}))
     donationService.listMyDonations.mockResolvedValue({ items: [paid], meta: meta(1) })
-    donationService.downloadReceipt.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }))
+    donationService.downloadReceipt.mockResolvedValue(new Blob(['%PDF-1.3'], { type: 'application/pdf' }))
     open('/donations')
     await userEvent.click(await screen.findByRole('button', { name: 'Download receipt TN-2026-000001' }))
     await waitFor(() => expect(donationService.downloadReceipt).toHaveBeenCalledWith('d1'))
+    // Blob URL must NOT be revoked synchronously before the browser can save it
+    expect(globalThis.URL.revokeObjectURL).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'View receipt TN-2026-000001' }))
+    await waitFor(() => expect(openSpy).toHaveBeenCalledWith('blob:r', '_blank', 'noopener'))
+    openSpy.mockRestore()
   })
 
   it('tells the donor when a receipt cannot be downloaded', async () => {

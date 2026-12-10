@@ -4,6 +4,9 @@ package pdf
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/draw"
+	"image/png"
 	"time"
 
 	"github.com/go-pdf/fpdf"
@@ -80,12 +83,12 @@ func Receipt(d ReceiptData) ([]byte, error) {
 	row("Status", status)
 
 	if d.VerifyURL != "" {
-		png, err := qrcode.Encode(d.VerifyURL, qrcode.Medium, 256)
+		pngBytes, err := qrRGBPNG(d.VerifyURL, 256)
 		if err != nil {
 			return nil, fmt.Errorf("receipt qr: %w", err)
 		}
 		opt := fpdf.ImageOptions{ImageType: "PNG"}
-		p.RegisterImageOptionsReader("qr", opt, bytes.NewReader(png))
+		p.RegisterImageOptionsReader("qr", opt, bytes.NewReader(pngBytes))
 		y := p.GetY() + 8
 		p.ImageOptions("qr", 20, y, 32, 32, false, opt, 0, "")
 		p.SetXY(56, y+4)
@@ -99,9 +102,29 @@ func Receipt(d ReceiptData) ([]byte, error) {
 	p.SetTextColor(100, 116, 139)
 	p.MultiCell(0, 4, "This receipt confirms a donation made through Trust-NGO. It was generated automatically and is valid without a signature.", "", "L", false)
 
+	if p.Err() {
+		return nil, fmt.Errorf("receipt pdf: %w", p.Error())
+	}
 	var buf bytes.Buffer
 	if err := p.Output(&buf); err != nil {
 		return nil, fmt.Errorf("receipt pdf: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+// qrRGBPNG renders a QR code as an opaque 8-bit RGB PNG (rather than go-qrcode's default 1-bit
+// paletted PNG) so strict desktop PDF viewers open the embedded XObject cleanly.
+func qrRGBPNG(content string, size int) ([]byte, error) {
+	qr, err := qrcode.New(content, qrcode.Medium)
+	if err != nil {
+		return nil, err
+	}
+	src := qr.Image(size)
+	rgb := image.NewRGBA(src.Bounds())
+	draw.Draw(rgb, rgb.Bounds(), src, src.Bounds().Min, draw.Src)
+	var out bytes.Buffer
+	if err := png.Encode(&out, rgb); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
 }

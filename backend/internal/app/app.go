@@ -36,6 +36,7 @@ type App struct {
 	Subscriptions *services.SubscriptionService
 	Emails        *services.EmailService // nil when SMTP_HOST is not set
 	Payments      payment.Provider
+	Dashboard     *services.DashboardService
 }
 
 // New builds the application. It also applies the configured bcrypt cost.
@@ -98,6 +99,8 @@ func New(cfg *config.Config, db *gorm.DB, log *slog.Logger) (*App, error) {
 		audit, tx, provider, services.DonationConfig{FrontendURL: cfg.FrontendURL, CheckoutKey: checkoutKey})
 	subscriptionSvc := services.NewSubscriptionService(subscriptionRepo, userRepo, campaignRepo, outboxRepo,
 		donationSvc, audit, tx, cfg.FrontendURL, log)
+	dashboardRepo := repositories.NewDashboardRepository(db)
+	dashboardSvc := services.NewDashboardService(dashboardRepo, donationRepo, subscriptionRepo, ngoRepo, auditRepo)
 	var emailSvc *services.EmailService
 	if cfg.SMTPHost != "" {
 		smtp, err := mailer.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.SMTPFrom)
@@ -108,21 +111,22 @@ func New(cfg *config.Config, db *gorm.DB, log *slog.Logger) (*App, error) {
 	}
 
 	router := routes.New(routes.Dependencies{
-		Config:   cfg,
-		Logger:   log,
-		JWT:      jwt,
-		Health:   controllers.NewHealthController(database.Pinger{DB: db}, cfg.Version),
-		Auth:     controllers.NewAuthController(authSvc),
-		User:     controllers.NewUserController(userSvc),
-		NGO:      controllers.NewNGOController(ngoSvc, files.MaxBytes()),
-		AdminNGO: controllers.NewAdminNGOController(ngoSvc),
-		Category: controllers.NewCategoryController(categorySvc),
-		Campaign: controllers.NewCampaignController(campaignSvc, files.MaxBytes()),
-		File:     controllers.NewFileController(files),
-		Donation: controllers.NewDonationController(donationSvc, subscriptionSvc, cfg.FrontendURL),
-		Payment:  controllers.NewPaymentController(donationSvc),
+		Config:    cfg,
+		Logger:    log,
+		JWT:       jwt,
+		Health:    controllers.NewHealthController(database.Pinger{DB: db}, cfg.Version),
+		Auth:      controllers.NewAuthController(authSvc),
+		User:      controllers.NewUserController(userSvc),
+		NGO:       controllers.NewNGOController(ngoSvc, files.MaxBytes()),
+		AdminNGO:  controllers.NewAdminNGOController(ngoSvc),
+		Category:  controllers.NewCategoryController(categorySvc),
+		Campaign:  controllers.NewCampaignController(campaignSvc, files.MaxBytes()),
+		File:      controllers.NewFileController(files),
+		Donation:  controllers.NewDonationController(donationSvc, subscriptionSvc, cfg.FrontendURL),
+		Payment:   controllers.NewPaymentController(donationSvc),
+		Dashboard: controllers.NewDashboardController(dashboardSvc, campaignSvc),
 	})
 	return &App{Router: router, Auth: authSvc, Users: userSvc, NGOs: ngoSvc, Campaign: campaignSvc,
 		Category: categorySvc, Audit: audit, JWT: jwt, Donations: donationSvc, Subscriptions: subscriptionSvc,
-		Emails: emailSvc, Payments: provider}, nil
+		Emails: emailSvc, Payments: provider, Dashboard: dashboardSvc}, nil
 }

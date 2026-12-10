@@ -66,14 +66,14 @@ export default function Modal({ open, onClose, title, children, footer, dismissi
   if (!open) return null
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={dismissible ? onClose : undefined} />
+      <div className="absolute inset-0 animate-fade-in bg-neutral-900/50 backdrop-blur-[2px]" aria-hidden="true" onClick={dismissible ? onClose : undefined} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative z-10 w-full max-w-lg rounded border border-neutral-200 bg-white p-6 shadow-lg"
+        className="relative z-10 w-full max-w-lg animate-scale-in rounded border border-neutral-200 bg-white p-6 shadow-lg"
       >
         <div className="flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-xl">

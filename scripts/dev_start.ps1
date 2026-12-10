@@ -62,7 +62,7 @@ $env:CORS_ALLOWED_ORIGINS = "http://localhost:$webPort"
 $env:FRONTEND_URL = "http://localhost:$webPort"
 $env:JWT_SECRET = 'local-dev-secret-local-dev-secret-0123456789'
 $env:BCRYPT_COST = '10'
-$env:AUTH_RATE_LIMIT_PER_MIN = '100'
+$env:AUTH_RATE_LIMIT_PER_MIN = '600'
 $env:UPLOAD_DIR = Join-Path $dev 'uploads'
 $env:SEED_ADMIN_EMAIL = 'admin@demo.test'
 $env:SEED_ADMIN_PASSWORD = 'Admin-Demo-Passw0rd1'
@@ -114,6 +114,8 @@ if ($Seed) {
     if ($c) { Api 'POST' "/campaigns/$($c.data.id)/publish" $null $tok | Out-Null }
   }
 }
+
+if ($Seed) { & "$PSScriptRoot\seed_demo.ps1" -ApiBase $apiBase -PgPort $pgPort }
 
 Write-Host ''
 Write-Host 'Everything is running.' -ForegroundColor Green

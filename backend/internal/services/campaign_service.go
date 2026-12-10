@@ -454,3 +454,24 @@ func (s *CampaignService) ListMine(ctx context.Context, actor models.Actor, page
 	}
 	return &CampaignPage{Items: items, Total: total}, nil
 }
+
+// AdminList is the platform admin's view of every campaign, drafts included. An empty status means all.
+func (s *CampaignService) AdminList(ctx context.Context, actor models.Actor, q ListQuery) (*CampaignPage, error) {
+	if !actor.IsAdmin() {
+		return nil, utils.Forbidden("")
+	}
+	switch q.Status {
+	case "", models.CampaignDraft, models.CampaignActive, models.CampaignCompleted, models.CampaignClosed:
+	default:
+		return nil, utils.FieldValidation("status", "must be draft, active, completed or closed")
+	}
+	if !validSorts[q.Sort] {
+		return nil, utils.FieldValidation("sort", "must be newest, ending_soon or most_funded")
+	}
+	f := repositories.CampaignFilter{Query: q.Query, CategorySlug: q.Category, Status: q.Status, Sort: q.Sort, Page: q.Page}
+	items, total, err := s.campaigns.List(ctx, f)
+	if err != nil {
+		return nil, utils.Internal(err)
+	}
+	return &CampaignPage{Items: items, Total: total}, nil
+}

@@ -385,9 +385,54 @@ paths:
   /me/dashboard:
     get:
       tags: [Dashboards]
-      summary: Donor dashboard (FR-6.1, FR-6.2, FR-6.6)
+      summary: Donor dashboard (FR-6.1, FR-6.2, FR-6.6). Donor role only.
+      description: Totals of successful donations, campaigns supported, active monthly gifts, 6 monthly points, a split by category, the 5 latest donations and the monthly gifts.
       responses:
         '200': { description: Dashboard data, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /me/ngo/dashboard:
+    get:
+      tags: [Dashboards]
+      summary: Fundraising dashboard of my NGO (FR-6.3). NGO admin role only.
+      description: Campaign counts, raised and target totals, supporters, 30 daily points, best campaigns and the latest supporters (anonymous donors stay anonymous). 404 until the NGO is registered.
+      responses:
+        '200': { description: Dashboard data, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /stats:
+    get:
+      tags: [Dashboards]
+      summary: Public numbers for the home page (verified NGOs, live campaigns, donors, donations, total raised)
+      security: []
+      responses:
+        '200': { description: Platform numbers, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
+  /admin/donations:
+    get:
+      tags: [Admin]
+      summary: Every donation on the platform, newest first (platform admin)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [initiated, success, failed, refunded] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: Donations with donor identity, content: { application/json: { schema: { $ref: '#/components/schemas/DonationList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /admin/campaigns:
+    get:
+      tags: [Admin]
+      summary: Every campaign, drafts included (platform admin)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [draft, active, completed, closed] } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, ending_soon, most_funded] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: Campaigns, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
   /donations/{id}:
     get:
       tags: [Donations]
@@ -563,6 +608,7 @@ paths:
     get:
       tags: [Dashboards]
       summary: Platform admin dashboard (FR-6.5)
+      description: Platform totals, 30 daily points (zero days included), top campaigns, money per category, the 5 oldest-waiting NGOs, the latest donations (with donor identity) and the latest audit rows.
       responses:
         '200': { description: Dashboard data, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }

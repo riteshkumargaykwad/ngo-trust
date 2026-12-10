@@ -49,7 +49,7 @@ function DonationRow({ donation: d }) {
   return (
     <tr className="border-t border-neutral-200 align-top">
       <td className="px-3 py-3 whitespace-nowrap">{formatDate(d.paidAt ?? d.createdAt)}</td>
-      <td className="px-3 py-3">
+      <td className="min-w-[14rem] px-3 py-3">
         {d.campaign ? (
           <Link to={`/campaigns/${d.campaign.id}`} className="font-medium">
             {d.campaign.title}
@@ -105,7 +105,7 @@ function DonationsTable() {
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[40rem] text-left text-sm">
           <caption className="sr-only">Your donations, newest first</caption>
           <thead className="text-neutral-500">
             <tr>
@@ -163,8 +163,8 @@ function MonthlyGifts() {
     <>
       <ul className="divide-y divide-neutral-200">
         {query.data.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div>
+          <li key={s.id} className="flex items-center justify-between gap-3 py-3">
+            <div className="min-w-0 flex-1">
               <Link to={`/campaigns/${s.campaign?.id}`} className="font-medium">
                 {s.campaign?.title}
               </Link>
@@ -173,7 +173,7 @@ function MonthlyGifts() {
                 {s.status === 'active' && <> · next payment link on {formatDate(s.nextChargeAt)}</>}
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3">
               <StatusChip entity="subscription" value={s.status} />
               {s.status !== 'cancelled' && (
                 <Button variant="secondary" size="sm" onClick={() => setTarget(s)} aria-label={`Cancel monthly gift to ${s.campaign?.title}`}>

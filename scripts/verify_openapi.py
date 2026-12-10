@@ -43,6 +43,8 @@ PLANNED = [
     ("post", "/admin/donations/{id}/refund"),
 # Added in Phase 4: resume/read one donation, mock checkout, list and cancel monthly gifts
 ("get", "/donations/{id}"), ("post", "/payments/mock/pay"), ("get", "/subscriptions"), ("post", "/subscriptions/{id}/cancel"),
+# Added with the dashboards: NGO dashboard, public numbers, admin donation and campaign lists
+("get", "/me/ngo/dashboard"), ("get", "/stats"), ("get", "/admin/donations"), ("get", "/admin/campaigns"),
     # Milestones, expenses, evidence
     ("post", "/campaigns/{id}/milestones"), ("get", "/campaigns/{id}/milestones"), ("patch", "/milestones/{id}"),
     ("post", "/milestones/{id}/submit"), ("post", "/milestones/{id}/expenses"), ("get", "/milestones/{id}/expenses"),
@@ -63,7 +65,7 @@ PLANNED = [
 
 PUBLIC = {
     ("post", "/auth/register"), ("post", "/auth/login"), ("post", "/auth/refresh"),
-    ("post", "/auth/forgot-password"), ("post", "/auth/reset-password"), ("post", "/payments/webhook"),
+    ("post", "/auth/forgot-password"), ("post", "/auth/reset-password"), ("post", "/payments/webhook"), ("get", "/stats"),
     ("get", "/healthz"), ("get", "/categories"), ("get", "/campaigns"), ("get", "/campaigns/{id}"),
     ("get", "/campaigns/{id}/milestones"), ("get", "/ngos/{id}"), ("get", "/ngos/{id}/score"),
     # Public transparency reads: anyone can inspect a campaign's updates, spending and proof.

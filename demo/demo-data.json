@@ -1,0 +1,161 @@
+{
+  "password": "Demo-Passw0rd1",
+  "donors": [
+    { "name": "Asha Patil", "email": "donor@demo.test" },
+    { "name": "Rohan Mehta", "email": "rohan.mehta@demo.test" },
+    { "name": "Priya Sharma", "email": "priya.sharma@demo.test" },
+    { "name": "Arjun Nair", "email": "arjun.nair@demo.test" },
+    { "name": "Sneha Kulkarni", "email": "sneha.kulkarni@demo.test" },
+    { "name": "Vikram Singh", "email": "vikram.singh@demo.test" },
+    { "name": "Meera Iyer", "email": "meera.iyer@demo.test" },
+    { "name": "Karan Desai", "email": "karan.desai@demo.test" },
+    { "name": "Ananya Joshi", "email": "ananya.joshi@demo.test" },
+    { "name": "Imran Shaikh", "email": "imran.shaikh@demo.test" },
+    { "name": "Lakshmi Reddy", "email": "lakshmi.reddy@demo.test" },
+    { "name": "Siddharth Bose", "email": "siddharth.bose@demo.test" }
+  ],
+  "ngos": [
+    {
+      "key": "healthcare", "email": "ngo.aarogya@demo.test", "owner": "Dr. Kavita Rao",
+      "name": "Aarogya Seva Foundation", "registration_no": "MH/2011/0045821", "city": "Pune", "state": "Maharashtra",
+      "description": "Aarogya Seva Foundation has run primary-care programmes for tribal and rural communities in Maharashtra since 2011, working with 40 volunteer doctors and nurses.",
+      "campaigns": [
+        {
+          "title": "Mobile health clinics for 20 tribal hamlets", "category": "healthcare", "target": "850000", "min": "100", "days": 75, "image": "healthcare-mobile-clinic.jpg", "funded": 0.64,
+          "description": "Twenty hamlets in the Sahyadri foothills are more than 25 km from the nearest primary health centre. When someone falls ill, families walk for hours or pay for a private jeep they cannot afford.\n\nThis campaign puts a fully equipped mobile clinic on the road six days a week. Each visit brings a doctor, a nurse and a pharmacist, with free check-ups, blood-pressure and diabetes screening, antenatal care, vaccinations and essential medicines. Records are kept for every patient so follow-up visits start where the last one ended.",
+          "tiers": [ ["Check-up for two", "1000", "A full check-up and medicines for two patients"], ["A day on the road", "5000", "Covers one day of the clinic: fuel, staff and medicines"], ["Adopt a hamlet", "25000", "Funds a full month of weekly visits to one hamlet"] ]
+        },
+        {
+          "title": "Dialysis support for 100 low-income patients", "category": "healthcare", "target": "1200000", "min": "100", "days": 110, "image": "healthcare-dialysis.jpg", "funded": 0.38,
+          "description": "Kidney failure patients need dialysis three times a week for life, and one session costs about 1,500 rupees. For daily-wage families that means choosing between treatment and food.\n\nWe subsidise sessions at partner hospitals in Pune for 100 patients who earn less than 15,000 rupees a month. Every patient is verified by a social worker, and sessions are paid directly to the hospital, so no money passes through anyone's hands.",
+          "tiers": [ ["One session", "1500", "Pays for one dialysis session"], ["A month for one patient", "6000", "Four sessions, so a patient is covered for a month"], ["A quarter of care", "18000", "Twelve sessions for one patient"] ]
+        }
+      ]
+    },
+    {
+      "key": "education", "email": "ngo.vidyadeep@demo.test", "owner": "Suresh Kale",
+      "name": "Vidya Deep Trust", "registration_no": "MH/2008/0031190", "city": "Nashik", "state": "Maharashtra",
+      "description": "Vidya Deep Trust partners with government schools in rural Maharashtra to improve learning outcomes, reaching 18,000 children a year.",
+      "campaigns": [
+        {
+          "title": "Digital classrooms for 12 rural schools", "category": "education", "target": "960000", "min": "100", "days": 90, "image": "education-digital-classroom.jpg", "funded": 0.52,
+          "description": "In twelve zilla parishad schools around Nashik, one teacher often handles three grades at once and textbooks are the only resource. Children who could thrive fall behind quietly.\n\nWe will install a projector, a laptop, solar backup and curriculum-aligned lessons in each school, and train every teacher for two weeks. Learning gains are measured with a simple test at the start and end of the year, and results are published here.",
+          "tiers": [ ["Learning kit", "500", "Books and stationery for one child for a year"], ["E-content for a year", "4000", "Licensed lessons for one classroom for a year"], ["A smart classroom", "40000", "Projector, laptop, solar backup and teacher training for one school"] ]
+        },
+        {
+          "title": "Scholarships for 150 girls to finish school", "category": "education", "target": "750000", "min": "100", "days": 60, "image": "education-girls-scholarship.jpg", "funded": 0.81,
+          "description": "In many villages a girl's schooling ends at class eight, when the fees and the distance to the high school become too much. We want 150 girls to reach class twelve.\n\nEach scholarship covers fees, uniform, books and a bicycle, plus monthly mentoring from a woman teacher. Girls who complete class twelve are supported with career counselling and college applications.",
+          "tiers": [ ["Uniform and books", "1000", "Everything a girl needs for the first day of school"], ["A term's fees", "5000", "School fees for one girl for a term"], ["A full year", "10000", "One girl's scholarship for a full year, with mentoring"] ]
+        }
+      ]
+    },
+    {
+      "key": "animal-welfare", "email": "ngo.paws@demo.test", "owner": "Neha Fernandes",
+      "name": "Paws & Hearts Society", "registration_no": "MH/2015/0068442", "city": "Mumbai", "state": "Maharashtra",
+      "description": "A volunteer-run society that sterilises, vaccinates and rescues street animals across Mumbai and Thane.",
+      "campaigns": [
+        {
+          "title": "Vaccinate and sterilise 2,000 street dogs", "category": "animal-welfare", "target": "450000", "min": "100", "days": 45, "image": "animal-street-dogs.jpg", "funded": 0.71,
+          "description": "Sterilisation and anti-rabies vaccination is the humane, proven way to keep street dog populations healthy and communities safe. Our teams catch, treat and release dogs in the same neighbourhood, with a certificate for each animal.\n\nThis drive covers 2,000 dogs across 30 wards. Every dog is photographed, ear-notched and logged, so you can see exactly how many animals your gift helped.",
+          "tiers": [ ["Vaccinate a dog", "300", "One anti-rabies vaccine"], ["Sterilise a dog", "1500", "Surgery, recovery and release for one dog"], ["A camp day", "7500", "Pays for one full vaccination camp"] ]
+        },
+        {
+          "title": "A shelter for injured and abandoned cattle", "category": "animal-welfare", "target": "600000", "min": "100", "days": 100, "image": "animal-shelter.jpg", "funded": 0.29,
+          "description": "Cows and calves injured in road accidents are often left to suffer. Our small shelter outside Thane treats around 30 animals at a time, but we turn away twice as many.\n\nFunds raised here build two new shed bays, a treatment room and a fodder store, and pay for a vet and two caretakers for a year.",
+          "tiers": [ ["Fodder for a month", "500", "Feeds one calf for a month"], ["Treatment", "2500", "Medicines and a vet visit for an injured animal"], ["A shed bay", "15000", "Builds one covered bay for ten animals"] ]
+        }
+      ]
+    },
+    {
+      "key": "eye-care", "email": "ngo.netrajyoti@demo.test", "owner": "Dr. Anil Chavan",
+      "name": "Netra Jyoti Trust", "registration_no": "MH/2005/0020977", "city": "Kolhapur", "state": "Maharashtra",
+      "description": "Netra Jyoti Trust has restored sight to over 40,000 people through free cataract surgery and school eye-health programmes.",
+      "campaigns": [
+        {
+          "title": "Free cataract surgery for 300 elders", "category": "eye-care", "target": "900000", "min": "100", "days": 80, "image": "eyecare-cataract.jpg", "funded": 0.58,
+          "description": "Cataract is the biggest cause of avoidable blindness in India, and surgery takes about fifteen minutes. Yet many older people in rural Kolhapur never get it, because of cost and travel.\n\nOur surgical team will operate on 300 patients over six camps, including lens implants, medicines and follow-up. Patients are brought in and taken home by our volunteers.",
+          "tiers": [ ["One surgery", "3000", "Surgery with a lens implant for one person"], ["Two surgeries", "6000", "Restores sight for two people"], ["A surgical day", "15000", "Five operations in one camp day"] ]
+        },
+        {
+          "title": "Eye screening and glasses for 5,000 schoolchildren", "category": "eye-care", "target": "500000", "min": "100", "days": 55, "image": "eyecare-school-screening.jpg", "funded": 0.88,
+          "description": "One in seven schoolchildren cannot see the blackboard clearly, and most do not know it. Poor eyesight is mistaken for poor ability.\n\nWe screen every child in 60 schools, and give spectacles free to those who need them, with a re-check after three months. Teachers are trained to spot the early signs.",
+          "tiers": [ ["Screen a child", "250", "A complete eye check for one child"], ["Spectacles", "800", "A pair of glasses for one child"], ["A whole school", "5000", "Screens every child in a small school"] ]
+        }
+      ]
+    },
+    {
+      "key": "child-welfare", "email": "ngo.balasha@demo.test", "owner": "Sunita Deshpande",
+      "name": "Bal Asha Foundation", "registration_no": "MH/2009/0038015", "city": "Pune", "state": "Maharashtra",
+      "description": "Bal Asha Foundation supports shelter homes and learning centres for vulnerable children in Pune and Pimpri-Chinchwad.",
+      "campaigns": [
+        {
+          "title": "Nutritious meals and care for 80 children in shelter homes", "category": "child-welfare", "target": "700000", "min": "100", "days": 70, "image": "child-nutrition.jpg", "funded": 0.46,
+          "description": "Eighty children live across three shelter homes we support. Many arrived underweight and anaemic. A balanced diet with eggs, pulses, fruit and milk changes how they grow, learn and feel.\n\nThe funds cover a year of meals, a visiting paediatrician and a nutritionist who plans the menu and tracks every child's height and weight, so progress is visible.",
+          "tiers": [ ["A week of meals", "600", "Meals for one child for a week"], ["A month of meals", "2400", "Meals for one child for a month"], ["Ten children, a month", "12000", "A month of nutritious meals for ten children"] ]
+        },
+        {
+          "title": "Safe after-school centres for children of construction workers", "category": "child-welfare", "target": "550000", "min": "100", "days": 95, "image": "child-afterschool.jpg", "funded": 0.33,
+          "description": "Children of migrant construction workers spend long afternoons on busy building sites. Our after-school centres give them a safe place with a snack, homework help and play.\n\nWe are opening five centres near large sites. Each is staffed by a trained teacher and a helper, and children are re-enrolled in school if they have dropped out.",
+          "tiers": [ ["A child for a month", "500", "Snack and teaching for one child for a month"], ["A term of learning", "3000", "Pays for one child for a full term"], ["Equip a centre", "20000", "Furniture, books and learning material for one centre"] ]
+        }
+      ]
+    },
+    {
+      "key": "food-hunger", "email": "ngo.annapurna@demo.test", "owner": "Ramesh Thakur",
+      "name": "Annapurna Seva Mission", "registration_no": "MH/2012/0051266", "city": "Nagpur", "state": "Maharashtra",
+      "description": "Annapurna Seva Mission serves free, hygienic meals and monthly ration kits to people who go hungry in Nagpur.",
+      "campaigns": [
+        {
+          "title": "Community kitchen: 1,000 hot meals a day", "category": "food-hunger", "target": "1000000", "min": "100", "days": 120, "image": "food-community-kitchen.jpg", "funded": 0.42,
+          "description": "Every day, hundreds of daily-wage workers, patients' families and elderly people near Nagpur's hospitals go without a proper meal. Our kitchen serves a hot meal of rice, dal, a vegetable and roti with dignity, seated at tables.\n\nThis campaign takes us from 400 to 1,000 meals a day for a year, with a bigger kitchen, a second serving point and a refrigerated store.",
+          "tiers": [ ["Feed 5 people", "250", "Five hot meals today"], ["Feed 30 people", "1500", "Thirty hot meals"], ["A day of the kitchen", "10000", "Meals for 200 people for a day"] ]
+        },
+        {
+          "title": "Monthly ration kits for 400 widowed women", "category": "food-hunger", "target": "480000", "min": "100", "days": 65, "image": "food-ration-kits.jpg", "funded": 0.77,
+          "description": "Widowed women with no income often rely on neighbours' kindness. A monthly kit of rice, wheat flour, pulses, oil and spices means they can cook at home, with dignity.\n\nWe will deliver 400 kits a month for a year, with volunteers who also check on each woman's health and refer her to government pension schemes.",
+          "tiers": [ ["One month", "600", "One ration kit for one woman"], ["Six months", "3600", "Half a year of kits for one woman"], ["A full year", "7200", "A year of kits for one woman"] ]
+        }
+      ]
+    },
+    {
+      "key": "environment", "email": "ngo.hariyali@demo.test", "owner": "Madhav Pawar",
+      "name": "Hariyali Trust", "registration_no": "MH/2010/0040731", "city": "Satara", "state": "Maharashtra",
+      "description": "Hariyali Trust restores native forest and cleans rivers, working with village communities who take care of the plantations.",
+      "campaigns": [
+        {
+          "title": "Plant 25,000 native trees in the Western Ghats", "category": "environment", "target": "1250000", "min": "100", "days": 130, "image": "environment-tree-planting.jpg", "funded": 0.35,
+          "description": "The Western Ghats are one of the world's biodiversity hotspots, and degraded slopes near Satara lose soil every monsoon. We plant native species such as jamun, karanj and arjun, which support birds and pollinators.\n\nEach sapling is geo-tagged, watered through the first two dry seasons by village caretakers who are paid per surviving tree, and counted again after a year.",
+          "tiers": [ ["Plant 5 trees", "250", "Five native saplings in the ground"], ["Plant and tend 20", "1000", "Twenty trees, tended for two years"], ["A quarter acre", "5000", "Restores a quarter acre of hillside"] ]
+        },
+        {
+          "title": "Clean the river: Mula-Mutha riverbank clean-up drive", "category": "environment", "target": "350000", "min": "100", "days": 40, "image": "environment-river-cleanup.jpg", "funded": 0.69,
+          "description": "Plastic and construction waste choke the Mula-Mutha river as it flows through Pune. Each month our volunteers clear a different stretch, then work with residents' groups to stop the dumping.\n\nYour gift pays for equipment, waste transport and recycling, and for a segregation unit that keeps collected plastic out of landfill.",
+          "tiers": [ ["A volunteer's kit", "300", "Gloves, bags and a cap for one volunteer"], ["A clean-up crew", "2000", "Equipment and transport for a full clean-up day"], ["Segregation unit", "10000", "A waste segregation and baling unit"] ]
+        }
+      ]
+    },
+    {
+      "key": "disaster-relief", "email": "ngo.rahat@demo.test", "owner": "Prakash Jadhav",
+      "name": "Rahat Foundation", "registration_no": "MH/2013/0057390", "city": "Kolhapur", "state": "Maharashtra",
+      "description": "Rahat Foundation is a trained volunteer force that delivers relief within 48 hours of floods, cyclones and fires.",
+      "campaigns": [
+        {
+          "title": "Flood relief for 600 families in Kolhapur district", "category": "disaster-relief", "target": "1500000", "min": "100", "days": 30, "image": "disaster-flood-relief.jpg", "funded": 0.83,
+          "description": "Heavy rain and dam releases have flooded 40 villages along the Panchganga. Families have lost their homes, grain and livestock, and many are on rooftops or in schools.\n\nOur teams deliver boats, food packets, drinking water, medicines and dry clothes, then help families rebuild with household kits. Every delivery is logged with a photo and a list of families served.",
+          "tiers": [ ["3 days of food", "500", "Food packets for a family for three days"], ["A family relief kit", "2000", "Grain, utensils, clothes and hygiene supplies"], ["A rescue run", "10000", "A boat run to deliver aid to a cut-off village"] ]
+        },
+        {
+          "title": "Emergency shelter kits after the coastal cyclone", "category": "disaster-relief", "target": "1100000", "min": "100", "days": 50, "image": "disaster-shelter-kits.jpg", "funded": 0.47,
+          "description": "The cyclone destroyed thousands of homes along the Konkan coast. People are sleeping in the open or in damaged schools as the weather turns.\n\nWe are sending shelter kits with a tarpaulin, blankets, a mosquito net, a water filter and a hygiene pack, plus solar lamps. Kits are handed over family by family against a registered list.",
+          "tiers": [ ["Tarpaulin and blanket", "750", "Basic cover for one family"], ["A shelter kit", "3000", "A complete shelter kit for one family"], ["Five families", "15000", "Shelter kits for five families"] ]
+        }
+      ]
+    }
+  ],
+  "pending_ngos": [
+    { "email": "ngo.sevasankalp@demo.test", "owner": "Pooja Gokhale", "name": "Seva Sankalp Foundation", "registration_no": "MH/2024/0099120", "city": "Aurangabad", "state": "Maharashtra", "description": "A new foundation working on rural sanitation and school toilets." },
+    { "email": "ngo.udaan@demo.test", "owner": "Farhan Qureshi", "name": "Udaan Youth Trust", "registration_no": "MH/2024/0101877", "city": "Thane", "state": "Maharashtra", "description": "Skills training and placement for school dropouts aged 16 to 21." },
+    { "email": "ngo.jalmitra@demo.test", "owner": "Shalini Bhide", "name": "Jal Mitra Samiti", "registration_no": "MH/2024/0102455", "city": "Solapur", "state": "Maharashtra", "description": "Check dams and rainwater harvesting in drought-hit villages." }
+  ],
+  "rejected_ngo": { "email": "ngo.rejected@demo.test", "owner": "Vinod Rane", "name": "Quick Help Society", "registration_no": "MH/2024/0000001", "city": "Pune", "state": "Maharashtra", "description": "No details provided.", "reason": "The registration number could not be verified and no registration certificate was uploaded. Please upload a valid certificate and resubmit." }
+}

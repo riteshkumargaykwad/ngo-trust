@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import AppRoutes from './AppRoutes'
-import { DONOR, NGO_ADMIN, PLATFORM_ADMIN, makeAuth, renderWithProviders } from '../test/render'
+import { DONOR, NGO_ADMIN, PLATFORM_ADMIN, makeAuth, renderWithProviders, sampleAdminDashboard, sampleDonorDashboard } from '../test/render'
 
 vi.mock('../services/campaignService')
 vi.mock('../services/ngoService')
+vi.mock('../services/dashboardService')
 vi.mock('../services/healthService', () => ({ fetchHealth: vi.fn().mockResolvedValue({ status: 'ok', database: 'ok', version: 't' }) }))
 
 import * as campaignService from '../services/campaignService'
 import * as ngoService from '../services/ngoService'
+import * as dashboardService from '../services/dashboardService'
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -17,6 +19,9 @@ beforeEach(() => {
   campaignService.listMyCampaigns.mockResolvedValue({ items: [], meta: { total: 0 } })
   ngoService.fetchMyNgo.mockResolvedValue(null)
   ngoService.fetchAdminNgos.mockResolvedValue({ items: [], meta: { total: 0, total_pages: 0 } })
+  dashboardService.fetchDonorDashboard.mockResolvedValue(sampleDonorDashboard())
+  dashboardService.fetchAdminDashboard.mockResolvedValue(sampleAdminDashboard())
+  dashboardService.fetchPublicStats.mockResolvedValue({ verifiedNgos: 8, activeCampaigns: 16, donors: 12, donations: 240, totalRaised: 1250000 })
 })
 
 const go = (route, user, extra = {}) => renderWithProviders(<AppRoutes />, { route, auth: makeAuth({ user, ...extra }) })
@@ -57,15 +62,15 @@ describe('protected pages (AC3.12)', () => {
     expect(screen.getByRole('heading', { name: 'My profile' })).toBeInTheDocument()
   })
 
-  it('/admin goes to the review queue', async () => {
+  it('/admin is the platform overview, with the review queue one click away', async () => {
     go('/admin', PLATFORM_ADMIN)
-    expect(await screen.findByRole('heading', { name: 'NGO review' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Platform overview' })).toBeInTheDocument()
   })
 })
 
 describe('guest-only pages', () => {
   it.each([
-    ['/login', DONOR, () => screen.findByRole('heading', { name: 'Campaigns' })],
+    ['/login', DONOR, () => screen.findByRole('heading', { name: /welcome back, asha/i })],
     ['/register', NGO_ADMIN, () => screen.findByText(/register your ngo to get started/i)],
   ])('%s sends signed-in users to their own home', async (route, user, landed) => {
     go(route, user)

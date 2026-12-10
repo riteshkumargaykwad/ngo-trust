@@ -43,7 +43,7 @@ export function ToastProvider({ children }) {
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
             className={clsx(
-              'pointer-events-auto flex items-start gap-3 rounded border bg-white p-3 shadow-lg',
+              'pointer-events-auto flex animate-slide-in-right items-start gap-3 rounded border bg-white p-3 shadow-lg',
               t.kind === 'error' ? 'border-danger/40' : 'border-success/40',
             )}
           >

@@ -1,9 +1,10 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 
 /** PublicLayout: navbar, content, footer (style guide, section 6). */
 export default function PublicLayout() {
+  const { pathname } = useLocation()
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -14,7 +15,10 @@ export default function PublicLayout() {
       </a>
       <Navbar />
       <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 md:px-6">
-        <Outlet />
+        {/* a new key per page replays the entrance animation on every navigation */}
+        <div key={pathname} className="animate-fade-up">
+          <Outlet />
+        </div>
       </main>
       <Footer />
     </div>

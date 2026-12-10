@@ -13,6 +13,8 @@ Every screen built in Phases 2–7 must use these tokens and components. This gu
 | `info` | `#0284C7` | Submitted, informational |
 | `warning` | `#D97706` | Pending, needs attention |
 | `danger` | `#DC2626` | Rejected, failed, destructive |
+| `primary-100` | `#CCFBF1` | Soft highlights, text on dark teal |
+| `primary-800 / 900` | `#134E4A / #0B3B38` | Hero and dashboard banners, footer (always with white or `primary-100` text) |
 | `neutral-900 / 700 / 500 / 200 / 50` | `#0F172A / #334155 / #64748B / #E2E8F0 / #F8FAFC` | Text, borders, page background |
 
 All text on a background must reach a contrast ratio of at least 4.5:1.
@@ -74,7 +76,32 @@ All text on a background must reach a contrast ratio of at least 4.5:1.
 - **Errors** are plain-language and tell the user what to do. Never show raw server errors.
 - **Accessibility:** visible focus ring, keyboard-reachable controls, `alt` text on images, form labels, and icons never carry meaning alone (add text).
 - **Icons:** one set only (lucide-react).
-- **Charts:** use Chart.js with the palette above; donut = allocated / spent / pending, line = donations over time, bar = per-campaign utilization. Always include a legend and an accessible text summary.
+- **Charts:** drawn in SVG with the palette above (no chart library); donut = split of a total, area line = money over time, bars = per-campaign or per-category totals. Always include a legend or labels and an accessible text summary (ole=img` with a sentence, as in DonationsLine).
 
 ## 8. Screen inventory (from the review document)
 Home · Login · Campaign creation · NGO dashboard · Donor dashboard · Donation dashboard. Further screens (register, campaign detail, milestone manager, admin review, audit log) follow the same patterns.
+
+## 9. Motion and polish
+Motion explains change; it never decorates a form or hides content. All of it is switched off for people who set "reduce motion" (`prefers-reduced-motion`), and in tests.
+
+| Token | Use |
+|---|---|
+| `animate-fade-up` (450 ms) | A page or card entering. `PublicLayout` and `DashboardLayout` replay it on every navigation; card grids stagger it by 60 ms |
+| `animate-scale-in` / `animate-fade-in` (200 / 300 ms) | Modal dialog and its backdrop |
+| `animate-slide-in-right` (300 ms) | Toasts |
+| `animate-grow-x` (900 ms) | Progress bars and bar charts filling from the left |
+| `shimmer` | Loading skeletons (instead of a plain pulse) |
+| `lift` | A card that can be opened: rises 3 px and gains `shadow-md` on hover |
+| `Reveal` (component) | Fades a section in when it scrolls into view, once |
+| `CountUp` (component) | A headline number that counts up the first time it is seen; the real value is always in its `aria-label` |
+
+Other polish rules: the navbar is sticky with a blurred background and gains `shadow-md` once the page scrolls; hero and banner images always sit under a `primary-900/800` gradient so white text keeps contrast of at least 4.5:1; photos are real, documentary-style and show dignity (no pity imagery) and never contain text.
+
+## 10. Dashboards
+All three dashboards share one pattern: a `DashboardHeader` banner (gradient, greeting, 1 or 2 actions), a row of `StatCard`s (icon, label, counting number, one-line hint), then cards with charts and lists. Every card has a loading skeleton, an empty state and an error with retry.
+
+| Dashboard | Route | Role | Contents |
+|---|---|---|---|
+| Donor | `/donor` | donor | Total donated, donations, campaigns supported, monthly gifts; giving by month; split by category; recent donations; monthly gifts |
+| NGO | `/ngo` | ngo_admin | Verification status; (verified NGOs) raised vs target, supporters, donations, active campaigns; 30-day chart; best campaigns; latest supporters (anonymous stays anonymous); documents; campaign list |
+| Platform admin | `/admin` | platform_admin | Raised, 30-day donations, verified NGOs, live campaigns, donors, waiting for review; 30-day chart; campaigns by status; pending NGOs; top campaigns; raised by category; recent activity from the audit trail; latest donations. Further pages: `/admin/ngos` (review), `/admin/campaigns`, `/admin/donations` (with refund) |

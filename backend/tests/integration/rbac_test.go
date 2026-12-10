@@ -19,11 +19,13 @@ import (
 type access int
 
 const (
-	public     access = iota // anyone, signed in or not
-	authed                   // any signed-in user
-	ngoOnly                  // role ngo_admin
-	adminOnly                // role platform_admin
-	ngoOrAdmin               // role ngo_admin or platform_admin
+	public       access = iota // anyone, signed in or not
+	authed                     // any signed-in user
+	ngoOnly                    // role ngo_admin
+	adminOnly                  // role platform_admin
+	ngoOrAdmin                 // role ngo_admin or platform_admin
+	donorOnly                  // role donor
+	donorOrAdmin               // role donor or platform_admin
 )
 
 func (a access) allows(role string) bool {
@@ -36,6 +38,10 @@ func (a access) allows(role string) bool {
 		return role == models.RolePlatformAdmin
 	case ngoOrAdmin:
 		return role == models.RoleNGOAdmin || role == models.RolePlatformAdmin
+	case donorOnly:
+		return role == models.RoleDonor
+	case donorOrAdmin:
+		return role == models.RoleDonor || role == models.RolePlatformAdmin
 	}
 	return false
 }
@@ -76,6 +82,19 @@ var rbacMatrix = map[string]access{
 	"POST /api/v1/admin/ngos/:id/approve": adminOnly,
 	"POST /api/v1/admin/ngos/:id/reject":  adminOnly,
 	"POST /api/v1/admin/categories":       adminOnly,
+
+	// Phase 4: donations, payments, monthly gifts
+	"POST /api/v1/campaigns/:id/donate":       donorOnly,
+	"POST /api/v1/payments/verify":            donorOnly,
+	"POST /api/v1/payments/webhook":           public, // authenticated by the gateway's HMAC signature
+	"POST /api/v1/payments/mock/pay":          donorOnly,
+	"GET /api/v1/me/donations":                donorOnly,
+	"GET /api/v1/donations/:id":               donorOrAdmin,
+	"GET /api/v1/donations/:id/receipt":       donorOrAdmin,
+	"POST /api/v1/admin/donations/:id/refund": adminOnly,
+	"POST /api/v1/subscriptions":              donorOnly,
+	"GET /api/v1/subscriptions":               donorOnly,
+	"POST /api/v1/subscriptions/:id/cancel":   donorOnly,
 }
 
 func TestRBACMatrix(t *testing.T) { // AC3.5

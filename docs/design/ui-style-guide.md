@@ -24,7 +24,8 @@ All text on a background must reach a contrast ratio of at least 4.5:1.
 | Campaign | draft / active / completed / closed | neutral / info / success / neutral |
 | Donation | initiated / success / failed / refunded | warning / success / danger / neutral |
 | Milestone | planned / in_progress / submitted / verified / rejected | neutral / info / warning / success / danger |
-| Allocation | reserved / released | warning / success |
+| Allocation | reserved / released / reversed | warning / success / neutral |
+| Monthly gift (subscription) | active / paused / cancelled | success / warning / neutral |
 | Score band | Excellent / Good / Needs improvement / Poor / New NGO | success / info / warning / danger / neutral |
 
 ## 3. Typography
@@ -56,6 +57,8 @@ All text on a background must reach a contrast ratio of at least 4.5:1.
 | **Table** | Sticky header, zebra rows optional, empty state row with an icon and text. |
 | **FileUpload** | Drag-and-drop plus button, shows file name, size, type and progress, and states the limits (PDF, JPG, PNG, 10 MB). |
 | **EmptyState / Skeleton / Loader** | Every list and chart has all three states. |
+| **TierCard** (campaign) | A radio card: label, amount (INR, Indian grouping), impact text. Selected = primary border and `primary-50` background. |
+| **DonateWidget / CheckoutDialog** (donation) | Donate box: tiers, "Other amount", anonymous and monthly options, inline amount errors. Payment window is a Modal with four phases: ready, processing (not dismissible), success (receipt number and download), failed (reason and Try again). The test gateway panel is always labelled "Test payment: no real money is used". |
 
 ## 6. Layout patterns
 | Layout | Used for |

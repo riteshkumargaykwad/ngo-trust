@@ -15,13 +15,15 @@ import NgoDashboardPage from '../views/pages/ngo/NgoDashboardPage'
 import NgoRegisterPage from '../views/pages/ngo/NgoRegisterPage'
 import CampaignFormPage from '../views/pages/ngo/CampaignFormPage'
 import NgoReviewPage from '../views/pages/admin/NgoReviewPage'
+import MyDonationsPage from '../views/pages/donor/MyDonationsPage'
+import PayPage from '../views/pages/donor/PayPage'
 import { GuestOnlyRoute, ProtectedRoute } from './ProtectedRoute'
 import { ROLES } from '../models/user'
 
 /**
  * All routes. Access rules live here, next to the paths:
  *   public pages | guest-only pages | any signed-in user | one role only (403 page otherwise)
- * Donor pages (donate, dashboard, trace) are added in later phases.
+ * Donor pages: donations and payment (Phase 4); dashboard and trace come in later phases.
  */
 export default function AppRoutes() {
   return (
@@ -45,6 +47,13 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="account" element={<ProfilePage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={[ROLES.DONOR]} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="donations" element={<MyDonationsPage />} />
+          <Route path="pay/:donationId" element={<PayPage />} />
         </Route>
       </Route>
 

@@ -208,3 +208,14 @@ File: [`000002_phase3_auth_ngo_campaigns.up.sql`](../../backend/migrations/00000
 | Partial indexes on active campaigns (`published_at`, `end_date`) | The public list sorts by newest and by ending soon |
 
 `ngo_documents.file_url` and `campaigns.cover_url` hold storage keys or URLs. Storage keys of private documents are never sent to clients.
+
+## Changes in migration 3 (Phase 4)
+File: [`000003_phase4_donations.up.sql`](../../backend/migrations/000003_phase4_donations.up.sql)
+
+| Change | Why |
+|---|---|
+| Unique index `donations_gateway_order_uq` on `gateway_order_id` | A webhook finds its donation by order id, and an order can never be used for two donations |
+| `donations.gateway_refund_id` (new column) | The gateway's id of the refund (FR-4.9) |
+| `CHECK donations.amount <= 1000000` and the same on `subscriptions.amount` | The API limit (INR 10,00,000) is also enforced by the database |
+| Index `donations_subscription_idx` | The recurring job and the donor's list look up a subscription's donations |
+| Index `allocations_donation_status_idx` | A refund reverses the reserved allocations of one donation |

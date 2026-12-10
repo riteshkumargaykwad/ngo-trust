@@ -1,3 +1,4 @@
+import { formatINR } from './format'
 // Form validation that mirrors the server's rules (docs/srs/02-functional.md), so users get
 // instant feedback. The server still validates everything; its field errors are shown too.
 
@@ -144,4 +145,22 @@ export function fieldErrorsFromApi(error) {
 function labelize(field) {
   const base = field.replace(/\[\d+\]\./, ' ').replace(/_id$/, '').replace(/_/g, ' ')
   return base.charAt(0).toUpperCase() + base.slice(1)
+}
+
+const DONATION_AMOUNT = /^\d{1,7}(\.\d{1,2})?$/
+
+/**
+ * Checks a donation amount typed by the donor (FR-4.1): a plain number with up to 2 decimals,
+ * at least the campaign's minimum and at most INR 10,00,000. Returns an error message or ''.
+ */
+export function validateDonationAmount(value, minDonation) {
+  const v = String(value ?? '').trim()
+  if (!v) return 'Amount is required'
+  if (!DONATION_AMOUNT.test(v)) return 'Enter an amount like 500 or 500.00'
+  const n = Number(v)
+  const min = Number(minDonation)
+  if (!(n > 0)) return 'Amount must be greater than zero'
+  if (Number.isFinite(min) && n < min) return `The minimum donation is ${formatINR(minDonation)}`
+  if (n > 1000000) return `The maximum donation is ${formatINR(1000000)}`
+  return ''
 }

@@ -80,4 +80,4 @@ frontend/src/
 | Service (BE) | `services/donation_service.go`, `payment_service.go`, `audit_service.go` |
 | Repository | `repositories/donation_repository.go`, `allocation_repository.go`, `campaign_repository.go` |
 | Model | `models/donation.go`, `allocation.go`, `campaign.go` |
-| View (BE) | `views/presenters/donation_view.go`, `views/emails/receipt.html`, `views/pdf/receipt.go` |
+| View (BE) | `views/presenters/donation_view.go`, `views/emails/templates/receipt.tmpl`, `views/pdf/receipt.go` |

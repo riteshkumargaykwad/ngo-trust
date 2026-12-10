@@ -8,6 +8,7 @@ import Skeleton from '../../components/common/Skeleton'
 import StatusChip from '../../components/common/StatusChip'
 import VerifiedBadge from '../../components/common/VerifiedBadge'
 import ProgressBar from '../../components/campaign/ProgressBar'
+import DonateWidget from '../../components/campaign/DonateWidget'
 import { useAuth } from '../../../controllers/useAuth'
 import { useCampaignDetail, usePublishCampaign } from '../../../controllers/useCampaigns'
 import { useMyNgo } from '../../../controllers/useMyNgo'
@@ -134,23 +135,7 @@ export default function CampaignDetailPage() {
           </Card>
 
           <Card padding="lg">
-            <h2 className="text-xl">Donation tiers</h2>
-            {c.tiers.length === 0 ? (
-              <p className="mt-2 text-sm text-neutral-500">No tiers yet.</p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {c.tiers.map((t) => (
-                  <li key={t.id} className="rounded border border-neutral-200 p-3">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium text-neutral-900">{t.label}</span>
-                      <span className="font-semibold text-neutral-900 tabular">{formatINR(t.amount)}</span>
-                    </div>
-                    {t.impactText && <p className="mt-1 text-sm text-neutral-500">{t.impactText}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-4 rounded bg-neutral-50 p-3 text-sm text-neutral-700">Online donations open in the next release. Until then you can follow this campaign and its progress.</p>
+            <DonateWidget campaign={c} />
           </Card>
         </aside>
       </div>

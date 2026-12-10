@@ -183,7 +183,8 @@ describe('Campaign detail page', () => {
     expect(screen.getByText('12 days left')).toBeInTheDocument()
     expect(screen.getByText('Screening')).toBeInTheDocument()
     expect(screen.getByText('Screens one person')).toBeInTheDocument()
-    expect(screen.getByText(/online donations open in the next release/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Make a donation' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /log in to donate/i })).toHaveAttribute('href', '/login')
     expect(screen.queryByRole('link', { name: /edit campaign/i })).not.toBeInTheDocument()
   })
 

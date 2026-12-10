@@ -35,7 +35,8 @@ type CampaignFilter struct {
 type CampaignRepository interface {
 	Create(ctx context.Context, c *models.Campaign) error // inserts the campaign and c.Tiers
 	GetByID(ctx context.Context, id uuid.UUID) (*models.Campaign, error)
-	Save(ctx context.Context, c *models.Campaign) error // never touches tiers
+	Save(ctx context.Context, c *models.Campaign) error // never touches tiers or raised_amount
+	AddRaised(ctx context.Context, id uuid.UUID, delta decimal.Decimal) error
 	ReplaceTiers(ctx context.Context, campaignID uuid.UUID, tiers []models.DonationTier) error
 	List(ctx context.Context, f CampaignFilter) ([]models.Campaign, int64, error)
 }
@@ -62,8 +63,23 @@ func (r *GormCampaignRepository) GetByID(ctx context.Context, id uuid.UUID) (*mo
 	return &c, nil
 }
 
+// Save writes the campaign's own fields. It never writes raised_amount: only AddRaised changes
+// it, so an NGO editing a campaign can never overwrite donations that arrived meanwhile.
 func (r *GormCampaignRepository) Save(ctx context.Context, c *models.Campaign) error {
-	return wrap(conn(ctx, r.db).Omit(clause.Associations).Save(c).Error)
+	return wrap(conn(ctx, r.db).Omit(clause.Associations, "RaisedAmount").Save(c).Error)
+}
+
+// AddRaised atomically adds delta (may be negative for a refund) to raised_amount.
+func (r *GormCampaignRepository) AddRaised(ctx context.Context, id uuid.UUID, delta decimal.Decimal) error {
+	res := conn(ctx, r.db).Model(&models.Campaign{}).Where("id = ?", id).
+		UpdateColumn("raised_amount", gorm.Expr("raised_amount + ?", delta))
+	if res.Error != nil {
+		return wrap(res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (r *GormCampaignRepository) ReplaceTiers(ctx context.Context, campaignID uuid.UUID, tiers []models.DonationTier) error {

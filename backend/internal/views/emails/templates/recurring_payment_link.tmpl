@@ -1,0 +1,14 @@
+--- subject ---
+Your monthly gift to {{.campaign}} is ready
+--- html ---
+<h2 style="margin:0 0 12px;font-size:20px">Hello {{.name}},</h2>
+<p>Your monthly gift of <strong>{{.amount}}</strong> to <strong>{{.campaign}}</strong> is due. Please complete the payment to keep your support going.</p>
+<p><a href="{{.pay_url}}" style="display:inline-block;background:#0F766E;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">Pay {{.amount}}</a></p>
+<p style="color:#64748B;font-size:13px">You can cancel your monthly gift any time from your donations page.</p>
+--- text ---
+Hello {{.name}},
+
+Your monthly gift of {{.amount}} to {{.campaign}} is due. Please complete the payment:
+{{.pay_url}}
+
+You can cancel your monthly gift any time from your donations page.

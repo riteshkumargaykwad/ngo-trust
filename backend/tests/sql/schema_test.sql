@@ -126,6 +126,16 @@ SELECT pg_temp.expect_fail('gateway payment id never reused',
 SELECT pg_temp.expect_ok('two donations without payment id are allowed',
   $q$INSERT INTO donations (donor_id,campaign_id,amount) VALUES ('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',100),('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',200)$q$);
 SELECT pg_temp.expect_true('money keeps 2 decimals exactly', (SELECT amount FROM donations WHERE id='30000000-0000-0000-0000-000000000001') = 5000.50);
+SELECT pg_temp.expect_fail('gateway order id never reused (migration 3)',
+  $q$INSERT INTO donations (donor_id,campaign_id,amount,gateway_order_id) VALUES ('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',100,'order_X'),('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',100,'order_X')$q$, 'donations_gateway_order_uq');
+SELECT pg_temp.expect_fail('donation above the test-mode ceiling (migration 3)',
+  $q$INSERT INTO donations (donor_id,campaign_id,amount) VALUES ('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',1000000.01)$q$, 'donations_amount_max');
+SELECT pg_temp.expect_ok('donation at the ceiling is fine',
+  $q$INSERT INTO donations (donor_id,campaign_id,amount) VALUES ('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',1000000)$q$);
+SELECT pg_temp.expect_ok('refund id column exists (migration 3)',
+  $q$UPDATE donations SET gateway_refund_id = 'rfnd_1' WHERE id = '30000000-0000-0000-0000-000000000001'$q$);
+SELECT pg_temp.expect_fail('subscription above the ceiling (migration 3)',
+  $q$INSERT INTO subscriptions (donor_id,campaign_id,amount,next_charge_at) VALUES ('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2000000,now())$q$, 'subscriptions_amount_max');
 SELECT pg_temp.expect_fail('allocation amount must be positive',
   $q$INSERT INTO allocations (donation_id,campaign_id,amount) VALUES ('30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',0)$q$, 'check constraint');
 SELECT pg_temp.expect_fail('released allocation needs released_at',

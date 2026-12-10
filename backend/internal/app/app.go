@@ -10,6 +10,8 @@ import (
 	"github.com/trust-ngo/backend/internal/config"
 	"github.com/trust-ngo/backend/internal/controllers"
 	"github.com/trust-ngo/backend/internal/database"
+	"github.com/trust-ngo/backend/internal/providers/mailer"
+	"github.com/trust-ngo/backend/internal/providers/payment"
 	"github.com/trust-ngo/backend/internal/providers/storage"
 	"github.com/trust-ngo/backend/internal/repositories"
 	"github.com/trust-ngo/backend/internal/routes"
@@ -28,6 +30,12 @@ type App struct {
 	Category *services.CategoryService
 	Audit    *services.AuditService
 	JWT      *utils.JWT
+
+	// Phase 4
+	Donations     *services.DonationService
+	Subscriptions *services.SubscriptionService
+	Emails        *services.EmailService // nil when SMTP_HOST is not set
+	Payments      payment.Provider
 }
 
 // New builds the application. It also applies the configured bcrypt cost.
@@ -67,6 +75,38 @@ func New(cfg *config.Config, db *gorm.DB, log *slog.Logger) (*App, error) {
 	campaignSvc := services.NewCampaignService(campaignRepo, ngoRepo, categoryRepo, audit, tx, files)
 	categorySvc := services.NewCategoryService(categoryRepo, audit, tx)
 
+	// Phase 4: payments, donations, monthly gifts, email delivery
+	var provider payment.Provider
+	switch cfg.PaymentProvider {
+	case "razorpay":
+		provider = payment.NewRazorpay(cfg.RazorpayKeyID, cfg.RazorpayKeySecret, cfg.RazorpayWebhookKey, "")
+	default:
+		provider = payment.NewMock(cfg.MockPaymentSecret)
+		if cfg.IsProduction() {
+			log.Warn("the MOCK payment provider is active in production")
+		}
+	}
+	checkoutKey := ""
+	if cfg.PaymentProvider == "razorpay" {
+		checkoutKey = cfg.RazorpayKeyID // the key id is public by design; the secret never leaves the server
+	}
+	donationRepo := repositories.NewDonationRepository(db)
+	allocationRepo := repositories.NewAllocationRepository(db)
+	milestoneRepo := repositories.NewMilestoneRepository(db)
+	subscriptionRepo := repositories.NewSubscriptionRepository(db)
+	donationSvc := services.NewDonationService(donationRepo, allocationRepo, campaignRepo, milestoneRepo, outboxRepo,
+		audit, tx, provider, services.DonationConfig{FrontendURL: cfg.FrontendURL, CheckoutKey: checkoutKey})
+	subscriptionSvc := services.NewSubscriptionService(subscriptionRepo, userRepo, campaignRepo, outboxRepo,
+		donationSvc, audit, tx, cfg.FrontendURL, log)
+	var emailSvc *services.EmailService
+	if cfg.SMTPHost != "" {
+		smtp, err := mailer.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.SMTPFrom)
+		if err != nil {
+			return nil, fmt.Errorf("smtp: %w", err)
+		}
+		emailSvc = services.NewEmailService(outboxRepo, smtp, cfg.FrontendURL, log)
+	}
+
 	router := routes.New(routes.Dependencies{
 		Config:   cfg,
 		Logger:   log,
@@ -79,7 +119,10 @@ func New(cfg *config.Config, db *gorm.DB, log *slog.Logger) (*App, error) {
 		Category: controllers.NewCategoryController(categorySvc),
 		Campaign: controllers.NewCampaignController(campaignSvc, files.MaxBytes()),
 		File:     controllers.NewFileController(files),
+		Donation: controllers.NewDonationController(donationSvc, subscriptionSvc, cfg.FrontendURL),
+		Payment:  controllers.NewPaymentController(donationSvc),
 	})
 	return &App{Router: router, Auth: authSvc, Users: userSvc, NGOs: ngoSvc, Campaign: campaignSvc,
-		Category: categorySvc, Audit: audit, JWT: jwt}, nil
+		Category: categorySvc, Audit: audit, JWT: jwt, Donations: donationSvc, Subscriptions: subscriptionSvc,
+		Emails: emailSvc, Payments: provider}, nil
 }

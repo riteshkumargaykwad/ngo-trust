@@ -26,6 +26,8 @@ type Dependencies struct {
 	Category *controllers.CategoryController
 	Campaign *controllers.CampaignController
 	File     *controllers.FileController
+	Donation *controllers.DonationController
+	Payment  *controllers.PaymentController
 }
 
 // New builds the Gin engine: global middleware, health check and the /api/v1 group.
@@ -54,6 +56,7 @@ func New(d Dependencies) *gin.Engine {
 	registerUserRoutes(api, d)
 	registerNGORoutes(api, d)
 	registerCampaignRoutes(api, d)
+	registerDonationRoutes(api, d)
 	registerAdminRoutes(api, d)
 
 	r.NoRoute(func(c *gin.Context) {

@@ -15,6 +15,7 @@ export const STATUS_TONES = {
     rejected: 'danger',
   },
   allocation: { reserved: 'warning', released: 'success', reversed: 'neutral' },
+  subscription: { active: 'success', paused: 'warning', cancelled: 'neutral' },
   score: {
     Excellent: 'success',
     Good: 'info',

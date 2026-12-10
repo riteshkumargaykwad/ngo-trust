@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -39,6 +40,18 @@ func uuidParam(c *gin.Context, name string) (uuid.UUID, error) {
 	id, err := uuid.Parse(c.Param(name))
 	if err != nil {
 		return uuid.Nil, utils.NotFound("")
+	}
+	return id, nil
+}
+
+// parseUUIDField reads a UUID from a JSON body field; a bad value is a field validation error.
+func parseUUIDField(field, value string) (uuid.UUID, error) {
+	id, err := uuid.Parse(strings.TrimSpace(value))
+	if err != nil {
+		if strings.TrimSpace(value) == "" {
+			return uuid.Nil, utils.FieldValidation(field, "is required")
+		}
+		return uuid.Nil, utils.FieldValidation(field, "is invalid")
 	}
 	return id, nil
 }

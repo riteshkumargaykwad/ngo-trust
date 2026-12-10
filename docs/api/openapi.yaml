@@ -264,13 +264,20 @@ paths:
   /campaigns/{id}/donate:
     post:
       tags: [Donations]
-      summary: Create a donation and gateway order (FR-4.1)
+      summary: Create a donation and gateway order (FR-4.1, FR-4.10). Donor role only.
+      description: >
+        Opens a payment order and an `initiated` donation. Send `tier_id` (amount comes from the tier) or `amount`;
+        with both, the amount must equal the tier's. The campaign must be active and not past its end date (else 409).
+        Amount limits: at least the campaign minimum, at most 10,00,000.00.
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DonateRequest' } } } }
       responses:
-        '201': { description: Order created, content: { application/json: { schema: { $ref: '#/components/schemas/DonationOrderEnvelope' } } } }
+        '201': { description: Donation created; `data.checkout` has what the browser needs to pay, content: { application/json: { schema: { $ref: '#/components/schemas/DonationEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Validation' }
+        '503': { description: The payment gateway is unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /campaigns/{id}/report.pdf:
     get:
       tags: [Audit & Reports]
@@ -300,28 +307,74 @@ paths:
   /payments/verify:
     post:
       tags: [Donations]
-      summary: Verify gateway signature and record the donation in one transaction (FR-4.2, FR-4.3)
+      summary: Verify gateway signature and record the donation in one transaction (FR-4.2, FR-4.3). Donor role only.
+      description: >
+        Checks the signature the checkout returned. If invalid, nothing changes (400). If valid, the donation becomes
+        `success` and the receipt number, raised amount, allocations, audit row and receipt email are committed together.
+        Repeating a verified call is a no-op (200); a different payment for an already paid donation is 409.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentVerify' } } } }
       responses:
         '200': { description: Donation recorded, content: { application/json: { schema: { $ref: '#/components/schemas/DonationEnvelope' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
   /payments/webhook:
     post:
       tags: [Donations]
-      summary: Gateway webhook, HMAC-checked and idempotent (FR-4.5)
+      summary: Gateway webhook, HMAC-checked and idempotent (FR-4.4)
+      description: >
+        Authenticated by the HMAC-SHA256 signature of the raw body in the `X-Razorpay-Signature` header (webhook secret).
+        `payment.captured` completes the donation (also recovers a failed one); `payment.failed` fails an initiated one.
+        Repeated, concurrent, unknown-order and unused events are acknowledged with 200 and change nothing.
       security: []
+      parameters:
+        - { name: X-Razorpay-Signature, in: header, required: true, schema: { type: string } }
       requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
       responses:
-        '200': { description: Processed or already processed }
+        '200': { description: Processed or already processed, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+  /payments/mock/pay:
+    post:
+      tags: [Donations]
+      summary: Test checkout of the mock gateway (only routed when PAYMENT_PROVIDER=mock). Donor role only.
+      description: >
+        `success` returns the payment id and signature a real checkout would produce, to be sent to `/payments/verify`.
+        `failed` marks the donation failed (no money, no totals change). It does not exist (404) with a real gateway.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MockPayRequest' } } } }
+      responses:
+        '200': { description: Outcome, content: { application/json: { schema: { $ref: '#/components/schemas/MockPayEnvelope' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
   /subscriptions:
     post:
       tags: [Donations]
-      summary: Start a monthly recurring donation (FR-4.6)
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [campaign_id, amount], properties: { campaign_id: { type: string, format: uuid }, tier_id: { type: string, format: uuid }, amount: { type: string } } } } } }
+      summary: Start a monthly recurring donation and its first payment (FR-4.8). Donor role only.
+      description: >
+        Semi-automated: each month a job creates a payment order and emails the donor a link (`/pay/{donationId}`).
+        The first month is paid through the normal checkout. Same amount rules as a donation.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SubscribeRequest' } } } }
       responses:
-        '201': { description: Subscription created, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
+        '201': { description: Subscription created with its first donation, content: { application/json: { schema: { $ref: '#/components/schemas/SubscribeEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+    get:
+      tags: [Donations]
+      summary: My monthly gifts (cancelled last)
+      responses:
+        '200': { description: Subscriptions, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionList' } } } }
+  /subscriptions/{id}/cancel:
+    post:
+      tags: [Donations]
+      summary: Cancel a monthly gift (idempotent)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: Cancelled, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionEnvelope' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/donations:
     get:
       tags: [Donations]
@@ -335,14 +388,26 @@ paths:
       summary: Donor dashboard (FR-6.1, FR-6.2, FR-6.6)
       responses:
         '200': { description: Dashboard data, content: { application/json: { schema: { $ref: '#/components/schemas/GenericEnvelope' } } } }
+  /donations/{id}:
+    get:
+      tags: [Donations]
+      summary: One donation (owner or platform admin; others get 404). Used to resume an unpaid donation.
+      description: While the donation is `initiated` or `failed`, the owner also gets `checkout` (the same order can be paid again).
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: Donation, content: { application/json: { schema: { $ref: '#/components/schemas/DonationEnvelope' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /donations/{id}/receipt:
     get:
       tags: [Donations]
-      summary: PDF receipt (FR-4.7)
+      summary: PDF receipt of a paid or refunded donation (FR-4.6, FR-4.7)
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses:
         '200': { description: PDF file, content: { application/pdf: { schema: { type: string, format: binary } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /donations/{id}/trace:
     get:
       tags: [Donations]
@@ -475,10 +540,17 @@ paths:
     post:
       tags: [Admin]
       summary: Refund a donation and reverse allocations (FR-4.9)
+      description: >
+        Only a `success` donation whose money was not yet released to a milestone. The gateway refund, the status change,
+        the reduction of the campaign's raised amount, the reversal of allocations and the audit row are one transaction.
       parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewReason' } } } }
       responses:
         '200': { description: Refunded, content: { application/json: { schema: { $ref: '#/components/schemas/DonationEnvelope' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '503': { description: The payment gateway could not process the refund; nothing was changed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /admin/categories:
     post:
       tags: [Admin]
@@ -799,40 +871,69 @@ components:
 
     DonateRequest:
       type: object
-      required: [amount]
+      description: Send `tier_id` or `amount` (or both, then they must match).
       properties:
         tier_id: { type: string, format: uuid }
         amount: { $ref: '#/components/schemas/Money' }
         is_anonymous: { type: boolean, default: false }
-    DonationOrderEnvelope:
+    Checkout:
+      type: object
+      description: What the browser needs to pay. Present while the donation is `initiated` or `failed`, for its owner.
+      properties:
+        provider: { type: string, enum: [mock, razorpay] }
+        order_id: { type: string }
+        key_id: { type: string, description: Public Razorpay key id; absent for the mock gateway }
+        currency: { type: string, example: INR }
+        amount_paise: { type: integer, example: 125000 }
+    PaymentVerify:
+      type: object
+      required: [donation_id, order_id, payment_id, signature]
+      properties:
+        donation_id: { type: string, format: uuid }
+        order_id: { type: string }
+        payment_id: { type: string }
+        signature: { type: string, description: 'HMAC-SHA256 of "order_id|payment_id" with the gateway secret' }
+    MockPayRequest:
+      type: object
+      required: [donation_id, outcome]
+      properties:
+        donation_id: { type: string, format: uuid }
+        outcome: { type: string, enum: [success, failed] }
+    MockPayEnvelope:
       type: object
       properties:
         success: { type: boolean }
         data:
           type: object
           properties:
-            donation_id: { type: string, format: uuid }
-            gateway_order_id: { type: string }
-            gateway_key: { type: string }
-            amount: { $ref: '#/components/schemas/Money' }
-    PaymentVerify:
+            outcome: { type: string, enum: [success, failed] }
+            payment_id: { type: string }
+            signature: { type: string }
+    Allocation:
       type: object
-      required: [donation_id, gateway_order_id, gateway_payment_id, signature]
       properties:
-        donation_id: { type: string, format: uuid }
-        gateway_order_id: { type: string }
-        gateway_payment_id: { type: string }
-        signature: { type: string }
+        id: { type: string, format: uuid }
+        milestone_id: { type: string, format: uuid, nullable: true, description: Null means the general campaign pool }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [reserved, released, reversed] }
     Donation:
       type: object
       properties:
         id: { type: string, format: uuid }
-        campaign_id: { type: string, format: uuid }
+        campaign: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string }, ngo_name: { type: string } } }
         amount: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, example: INR }
+        type: { type: string, enum: [one_time, recurring] }
         status: { type: string, enum: [initiated, success, failed, refunded] }
-        receipt_no: { type: string, nullable: true }
         is_anonymous: { type: boolean }
+        receipt_no: { type: string, nullable: true, example: TN-2026-000042 }
+        failure_reason: { type: string, nullable: true }
+        subscription_id: { type: string, format: uuid, nullable: true }
+        paid_at: { type: string, format: date-time, nullable: true }
+        refunded_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
+        allocations: { type: array, items: { $ref: '#/components/schemas/Allocation' } }
+        checkout: { $ref: '#/components/schemas/Checkout' }
     DonationEnvelope:
       type: object
       properties:
@@ -844,6 +945,43 @@ components:
         success: { type: boolean }
         data: { type: array, items: { $ref: '#/components/schemas/Donation' } }
         meta: { $ref: '#/components/schemas/Meta' }
+    SubscribeRequest:
+      type: object
+      required: [campaign_id]
+      properties:
+        campaign_id: { type: string, format: uuid }
+        tier_id: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        is_anonymous: { type: boolean, default: false }
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        campaign: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string } } }
+        amount: { $ref: '#/components/schemas/Money' }
+        frequency: { type: string, enum: [monthly] }
+        status: { type: string, enum: [active, paused, cancelled] }
+        next_charge_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    SubscriptionEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { $ref: '#/components/schemas/Subscription' }
+    SubscriptionList:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { type: array, items: { $ref: '#/components/schemas/Subscription' } }
+    SubscribeEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            subscription: { $ref: '#/components/schemas/Subscription' }
+            donation: { $ref: '#/components/schemas/Donation' }
 
     MilestoneCreate:
       type: object

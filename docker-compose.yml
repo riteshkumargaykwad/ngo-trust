@@ -31,6 +31,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
       APP_ENV: development
       PORT: "8080"
@@ -44,6 +46,15 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_ADMIN_NAME: Platform Admin
+      # Phase 4: practice payments (no real money) and email through Mailpit
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      ALLOW_MOCK_PAYMENTS: "true"
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: Trust-NGO <no-reply@trust-ngo.local>
     ports:
       - "8080:8080"
     volumes:

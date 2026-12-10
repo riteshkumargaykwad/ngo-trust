@@ -12,6 +12,7 @@ import (
 	"github.com/trust-ngo/backend/internal/app"
 	"github.com/trust-ngo/backend/internal/config"
 	"github.com/trust-ngo/backend/internal/database"
+	"github.com/trust-ngo/backend/internal/jobs"
 	"github.com/trust-ngo/backend/migrations"
 )
 
@@ -55,6 +56,17 @@ func main() {
 		log.Info("platform admin ready", "email", cfg.SeedAdminEmail, "created", created)
 	}
 
+	// Background workers stop when the process is asked to shut down.
+	workers, stopWorkers := context.WithCancel(context.Background())
+	defer stopWorkers()
+	if application.Emails != nil {
+		go jobs.Every(workers, "email-worker", cfg.EmailInterval, log, jobs.EmailWorkerRun(application.Emails, log))
+		log.Info("email worker started", "smtp_host", cfg.SMTPHost, "interval", cfg.EmailInterval.String())
+	} else {
+		log.Warn("SMTP_HOST is not set: emails stay queued in email_outbox and are not sent")
+	}
+	go jobs.Every(workers, "recurring-donations", cfg.RecurringInterval, log, jobs.RecurringRun(application.Subscriptions, log))
+
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
 		Handler:      application.Router,
@@ -74,6 +86,7 @@ func main() {
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
 	log.Info("shutting down")
+	stopWorkers()
 
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()

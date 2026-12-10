@@ -24,7 +24,7 @@ docker compose up --build
 | API health | http://localhost:8080/healthz |
 | Mail catcher (Mailpit) | http://localhost:8025 |
 
-The API applies the database migrations automatically on start. It refuses to start without `JWT_SECRET`.
+The API applies the database migrations automatically on start. It refuses to start without `JWT_SECRET`. Docker Compose runs with the practice payment gateway and sends mail to Mailpit.
 
 ### Option B: without Docker
 You need Go (version in `backend/go.mod`), Node 22 and PostgreSQL 15 or newer.
@@ -43,6 +43,15 @@ cd frontend
 npm install
 npm run dev              # http://localhost:5173 (proxies /api and /healthz to :8080)
 ```
+
+### Try the Phase 4 demo (donations)
+1. Complete the Phase 3 demo below first, so a published campaign exists.
+2. **Register** as a *Donor* (a separate account), open the campaign and choose a tier or type an amount. Tick *Give anonymously* or *Make this a monthly gift* if you like.
+3. In the payment window, choose **Pay** (a clearly labelled *test payment*: no real money) or **Simulate a failed payment**.
+4. After a successful payment the campaign's raised amount and progress bar update, the receipt appears under **My donations** (download as PDF), and the receipt email arrives in Mailpit (http://localhost:8025).
+5. As the platform admin you can refund a donation with POST /api/v1/admin/donations/{id}/refund (see docs/api/openapi.yaml).
+
+Payments use a built-in practice gateway by default (PAYMENT_PROVIDER=mock). To use Razorpay in test mode, set PAYMENT_PROVIDER=razorpay, the three RAZORPAY_* variables, and point a webhook for payment.captured and payment.failed at /api/v1/payments/webhook. Email needs SMTP_HOST (Mailpit is wired up in Docker Compose); without it emails stay queued and are not sent.
 
 ### Try the Phase 3 demo
 1. **Register** as an *NGO admin* at `/register`, then open **Dashboard**, **Register your NGO** and upload a PDF.

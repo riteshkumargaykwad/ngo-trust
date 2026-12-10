@@ -106,3 +106,20 @@ export function renderWithLiveAuth(ui, { route = '/', loginAs, initialUser = nul
   )
   return { ...result, login }
 }
+/** A donation as the service layer returns it (already normalized by models/donation.js). */
+export function sampleDonation(overrides = {}) {
+  return {
+    id: 'd1', campaign: { id: 'c1', title: 'Eye camp for 500 people', ngoName: 'Helping Hands' }, amount: '500.00', currency: 'INR',
+    type: 'one_time', status: 'initiated', isAnonymous: false, receiptNo: null, failureReason: '', subscriptionId: null,
+    paidAt: null, refundedAt: null, createdAt: '2026-05-10T10:00:00Z', allocations: [],
+    checkout: { provider: 'mock', orderId: 'order_mock_1', keyId: '', currency: 'INR', amountPaise: 50000 },
+    ...overrides,
+  }
+}
+
+export function sampleSubscription(overrides = {}) {
+  return {
+    id: 's1', campaign: { id: 'c1', title: 'Eye camp for 500 people' }, amount: '300.00', frequency: 'monthly',
+    status: 'active', nextChargeAt: '2026-06-10T10:00:00Z', createdAt: '2026-05-10T10:00:00Z', ...overrides,
+  }
+}

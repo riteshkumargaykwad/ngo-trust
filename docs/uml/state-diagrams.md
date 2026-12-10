@@ -69,17 +69,18 @@ stateDiagram-v2
   [*] --> initiated: order created
   initiated --> success: signature verified
   initiated --> failed: payment failed
+  failed --> success: same order paid again, signature verified
   success --> refunded: admin refunds
-  failed --> [*]
   refunded --> [*]
 ```
 | From | To | Who | Condition |
 |---|---|---|---|
 | (new) | initiated | Donor | campaign is `active`, amount ≥ minimum |
 | initiated | success | System | valid signature or webhook, idempotent |
-| initiated | failed | System | gateway failure |
+| initiated | failed | System | gateway failure or declined test payment; totals untouched |
+| failed | success | System | the donor retries the same order (or a late `captured` webhook arrives) and the signature is verified; same rules as initiated → success |
 | success | refunded | Platform Admin | reverses `raised_amount` and allocations |
-| **Illegal** | failed→success · refunded→success · success→initiated · success→failed | | a repeated webhook for a finished payment does nothing |
+| **Illegal** | refunded→success · success→initiated · success→failed | | a repeated webhook for a finished payment does nothing; a `failed` event after `success` is ignored; a different payment id for a paid donation is 409 |
 
 ## 5. Allocation
 ```mermaid

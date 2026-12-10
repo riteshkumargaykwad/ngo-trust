@@ -63,8 +63,12 @@ func Config(t testing.TB) *config.Config {
 		JWTSecret: strings.Repeat("s", 40), AccessTokenTTL: 15 * time.Minute, RefreshTokenTTL: 7 * 24 * time.Hour,
 		BcryptCost: 4, AuthRateLimitPerMin: 0, StorageDriver: "local", UploadDir: t.TempDir(),
 		MaxUploadBytes: 10 << 20, DBMaxOpenConns: 10, DBMaxIdleConns: 2,
+		PaymentProvider: "mock", MockPaymentSecret: MockSecret, SMTPPort: 1025,
 	}
 }
+
+// MockSecret signs the mock payments and webhooks of the test application.
+const MockSecret = "test-mock-payment-secret"
 
 // NewApp builds the full application. mutate can adjust the config first.
 func NewApp(t testing.TB, mutate ...func(*config.Config)) *app.App {
@@ -181,6 +185,45 @@ func SetRaised(t testing.TB, id uuid.UUID, amount string) {
 	if err := DB(t).Model(&models.Campaign{}).Where("id = ?", id).Update("raised_amount", d).Error; err != nil {
 		t.Fatalf("set raised: %v", err)
 	}
+}
+
+// Donor registers a donor account.
+func Donor(t testing.TB, a *app.App) *services.AuthResult { return Register(t, a, models.RoleDonor) }
+
+// Milestones inserts milestones with the given budgets straight into the database (the
+// milestone API arrives in Phase 5) and returns them in order.
+func Milestones(t testing.TB, campaignID uuid.UUID, budgets ...string) []models.Milestone {
+	t.Helper()
+	out := make([]models.Milestone, len(budgets))
+	for i, b := range budgets {
+		m := models.Milestone{CampaignID: campaignID, Seq: i + 1, Title: fmt.Sprintf("Stage %d", i+1),
+			Budget: decimal.RequireFromString(b), Status: models.MilestonePlanned}
+		if err := DB(t).Create(&m).Error; err != nil {
+			t.Fatalf("create milestone: %v", err)
+		}
+		out[i] = m
+	}
+	return out
+}
+
+// Pay completes a donation the way the browser does: mock checkout, then verify.
+func Pay(t testing.TB, a *app.App, donor *services.AuthResult, donationID uuid.UUID) *services.DonationResult {
+	t.Helper()
+	ctx := context.Background()
+	pay, err := a.Donations.MockPay(ctx, ActorOf(donor), donationID, "success")
+	if err != nil {
+		t.Fatalf("mock pay: %v", err)
+	}
+	cur, err := a.Donations.Get(ctx, ActorOf(donor), donationID)
+	if err != nil {
+		t.Fatalf("get donation: %v", err)
+	}
+	res, err := a.Donations.Verify(ctx, ActorOf(donor), services.VerifyInput{DonationID: donationID.String(),
+		OrderID: cur.Checkout.OrderID, PaymentID: pay.PaymentID, Signature: pay.Signature})
+	if err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	return res
 }
 
 // PDF returns the smallest content that is detected as a PDF.

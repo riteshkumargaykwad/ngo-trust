@@ -26,7 +26,7 @@
 | [uml/er.md](uml/er.md) | ER diagram of the 19 tables, integrity rules, index plan |
 | [uml/state-diagrams.md](uml/state-diagrams.md) | NGO, campaign, milestone, donation and allocation state machines |
 | [uml/component-deployment.md](uml/component-deployment.md) | Component diagram and the dev and production deployment diagrams |
-| [api/openapi.yaml](api/openapi.yaml) | OpenAPI 3 spec: 57 endpoints |
+| [api/openapi.yaml](api/openapi.yaml) | OpenAPI 3 spec: 66 endpoints |
 | [design/architecture-decisions.md](design/architecture-decisions.md) | Decision log (ADR) and API conventions |
 | [design/wireframes.md](design/wireframes.md) | Wireframes of the 6 core screens at 3 breakpoints |
 | [test-reports/phase-2.md](test-reports/phase-2.md) | Phase 2 results, evidence and open items |
@@ -40,6 +40,15 @@ Code delivered in Phase 2: SQL migration ackend/migrations/000001_init_schema.*
 | [uml/er.md](uml/er.md) | Migration 2 changes |
 
 Code delivered in Phase 3: register, login, refresh, logout and password reset; roles and RBAC; NGO registration, documents and admin review; campaigns with tiers, publishing, cover images, search and filters; matching React pages; 140 + 23 backend tests and 198 frontend tests.
+
+## Phase 4: Donations, payments, receipts
+| Doc | Purpose |
+|---|---|
+| [test-reports/phase-4.md](test-reports/phase-4.md) | Results, evidence per acceptance criterion (AC4.1 to AC4.11), bugs found, what is not verified |
+| [design/architecture-decisions.md](design/architecture-decisions.md) | ADR-18 to ADR-24: verified-signature rule, idempotent webhooks, atomic raised amount, gateway interface, allocation maths, email outbox worker, monthly gifts |
+| [api/openapi.yaml](api/openapi.yaml) | Donations, payments, webhook, monthly gifts, refund |
+
+Code delivered in Phase 4: payment providers (mock and Razorpay test mode), donate, verify and webhook with one atomic success step, proportional allocation, PDF receipts with QR code, email outbox worker with retries over SMTP, monthly gifts with a recurring job, admin refund, matching React pages (donate box, payment window, My donations, pay-later page).
 
 ## Verification
 Run `python scripts/verify_phase1.py` (Phase 1, regenerates the traceability matrix) and `powershell -File scripts/verify_all.ps1` (everything, all phases).

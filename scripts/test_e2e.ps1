@@ -98,6 +98,17 @@ try {
   $env:UPLOAD_DIR = "$root\.tmp\uploads"
   $env:SEED_ADMIN_EMAIL = 'admin-e2e@trust-ngo.test'
   $env:SEED_ADMIN_PASSWORD = 'Adm1n-E2E-Passw0rd'
+  $env:PAYMENT_PROVIDER = 'mock'
+  $env:MOCK_PAYMENT_SECRET = 'e2e-mock-payment-secret'
+  $env:SMTP_HOST = '127.0.0.1'
+  $env:SMTP_PORT = '11025'
+  $env:EMAIL_WORKER_INTERVAL = '1s'
+  $env:FRONTEND_URL = "http://localhost:$webPort"
+  $mailFile = "$root\.tmp\mail.txt"
+  Remove-Item $mailFile -ErrorAction SilentlyContinue
+  $sink = Start-Process -FilePath 'python' -ArgumentList @("`"$PSScriptRoot\smtp_sink.py`"", '11025', "`"$mailFile`"") -PassThru -WindowStyle Hidden -RedirectStandardError "$root\.tmp\sink.err"
+  $script:procs += $sink
+  Start-Sleep -Milliseconds 800
   $apiProc = Start-Process -FilePath $api -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\.tmp\api.out" -RedirectStandardError "$root\.tmp\api.err"
   $script:procs += $apiProc
   Step 'API became reachable' (Wait-Url "$apiBase/healthz")
@@ -276,6 +287,134 @@ try {
     Step "page module compiles: $file" ($r.Status -eq 200)
   }
 
+  Write-Host '--- Phase 4: donate -> verify -> receipt -> webhook -> email -> refund'
+  function HmacHex([string]$secret, [string]$data) {
+    $h = New-Object System.Security.Cryptography.HMACSHA256 (, [System.Text.Encoding]::UTF8.GetBytes($secret))
+    return ([System.BitConverter]::ToString($h.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($data))) -replace '-', '').ToLower()
+  }
+  function Psql([string]$sql) { return (& "$script:PgBin\psql.exe" -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -At -X -c $sql).Trim() }
+  function Raised() { return (Json (Http 'GET' "$api1/campaigns/$campaignId")).data.raised_amount }
+
+  $donorEmail = "donor-$uniq@trust-ngo.test"
+  $r = Http 'POST' "$api1/auth/register" @{} @{ name = 'E2E Donor'; email = $donorEmail; password = $pw; role = 'donor' }
+  Step 'register a donor -> 201' ($r.Status -eq 201) "status=$($r.Status) $($r.Body)"
+  $donorToken = (Json $r).data.access_token
+
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" @{} @{ amount = '500' }
+  Step 'donating without signing in -> 401' ($r.Status -eq 401)
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" (Auth $ngoToken) @{ amount = '500' }
+  Step 'an NGO admin cannot donate -> 403' ($r.Status -eq 403)
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" (Auth $donorToken) @{ amount = '99' }
+  Step 'below the minimum -> 422 on amount' (($r.Status -eq 422) -and ($r.Body -match '"field":"amount"'))
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" (Auth $donorToken) @{ amount = '1000001' }
+  Step 'above the maximum -> 422 on amount' (($r.Status -eq 422) -and ($r.Body -match '"field":"amount"'))
+
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" (Auth $donorToken) @{ amount = '750'; is_anonymous = $true }
+  Step 'donate 750 -> 201 initiated with a checkout order' (($r.Status -eq 201) -and ((Json $r).data.status -eq 'initiated') -and ((Json $r).data.checkout.order_id -match '^order_mock_')) "status=$($r.Status) $($r.Body)"
+  $d1 = (Json $r).data.id
+  $o1 = (Json $r).data.checkout.order_id
+  Step 'an unpaid donation raises nothing' ((Raised) -eq '0.00')
+
+  $r = Http 'POST' "$api1/payments/verify" (Auth $donorToken) @{ donation_id = $d1; order_id = $o1; payment_id = 'pay_forged'; signature = ('a' * 64) }
+  Step 'a forged signature is refused -> 400' ($r.Status -eq 400)
+  Step 'after the forged call the donation is still initiated and nothing was raised' (((Json (Http 'GET' "$api1/donations/$d1" (Auth $donorToken))).data.status -eq 'initiated') -and ((Raised) -eq '0.00'))
+
+  $r = Http 'POST' "$api1/payments/mock/pay" (Auth $donorToken) @{ donation_id = $d1; outcome = 'success' }
+  Step 'test checkout returns a payment id and signature' (($r.Status -eq 200) -and ((Json $r).data.signature.Length -eq 64)) $r.Body
+  $pay1 = (Json $r).data.payment_id
+  $sig1 = (Json $r).data.signature
+  $r = Http 'POST' "$api1/payments/verify" (Auth $donorToken) @{ donation_id = $d1; order_id = $o1; payment_id = $pay1; signature = $sig1 }
+  $v = Json $r
+  Step 'verify with the real signature -> success with receipt number' (($r.Status -eq 200) -and ($v.data.status -eq 'success') -and ($v.data.receipt_no -match '^TN-\d{4}-\d{6}$')) "status=$($r.Status) $($r.Body)"
+  $receipt1 = $v.data.receipt_no
+  Step 'the campaign now shows 750.00 raised (public page)' ((Raised) -eq '750.00')
+  $r = Http 'POST' "$api1/payments/verify" (Auth $donorToken) @{ donation_id = $d1; order_id = $o1; payment_id = $pay1; signature = $sig1 }
+  Step 'verifying twice is harmless and counts once' (($r.Status -eq 200) -and ((Raised) -eq '750.00'))
+
+  $r = Http 'GET' "$api1/donations/$d1/receipt" (Auth $donorToken)
+  Step 'receipt is a PDF with the receipt number' (($r.Status -eq 200) -and ($r.Headers['content-type'] -eq 'application/pdf') -and ($r.Body -match '^%PDF-') -and ($r.Body -match [regex]::Escape($receipt1)) -and ($r.Body -match 'INR 750.00'))
+  $r = Http 'GET' "$api1/donations/$d1/receipt" (Auth $ngoToken)
+  Step 'an NGO admin cannot fetch the receipt -> 403' ($r.Status -eq 403)
+
+  # webhook: second donation paid by a signed gateway notification, delivered three times
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" (Auth $donorToken) @{ tier_id = $null; amount = '250.50' }
+  $d2 = (Json $r).data.id
+  $o2 = (Json $r).data.checkout.order_id
+  $body = "{`"event`":`"payment.captured`",`"order_id`":`"$o2`",`"payment_id`":`"pay_hook_e2e`"}"
+  $good = HmacHex 'e2e-mock-payment-secret' $body
+  function Hook([string]$payload, [string]$sig) {
+    $c = New-Object System.Net.Http.StringContent ($payload, [System.Text.Encoding]::UTF8, 'application/json')
+    return Http 'POST' "$api1/payments/webhook" @{ 'X-Razorpay-Signature' = $sig } $c
+  }
+  $r = Hook $body (HmacHex 'wrong-secret' $body)
+  Step 'webhook with a wrong signature -> 400' ($r.Status -eq 400)
+  Step 'a rejected webhook changed nothing' ((Raised) -eq '750.00')
+  1..3 | ForEach-Object { $script:lastHook = Hook $body $good }
+  Step 'signed webhook delivered 3 times -> 200 each' ($script:lastHook.Status -eq 200)
+  Step 'the donation is success and the total moved once (750.00 + 250.50)' (((Json (Http 'GET' "$api1/donations/$d2" (Auth $donorToken))).data.status -eq 'success') -and ((Raised) -eq '1000.50'))
+
+  $mine = Json (Http 'GET' "$api1/me/donations?limit=1&page=1" (Auth $donorToken))
+  Step 'my donations lists both, paged' (($mine.meta.total -eq 2) -and ($mine.data.Count -eq 1))
+  $r = Http 'GET' "$api1/me/donations" (Auth $ngoToken)
+  Step 'my donations is for donors only -> 403' ($r.Status -eq 403)
+
+  # database consistency (AC4.1, AC4.6)
+  $sumDon = Psql "select coalesce(sum(amount),0) from donations where campaign_id='$campaignId' and status='success'"
+  $sumAlloc = Psql "select coalesce(sum(amount),0) from allocations where campaign_id='$campaignId' and status='reserved'"
+  $raisedDb = Psql "select raised_amount from campaigns where id='$campaignId'"
+  Step "raised_amount ($raisedDb) = sum of successful donations ($sumDon) = sum of allocations ($sumAlloc)" (([decimal]$raisedDb -eq [decimal]$sumDon) -and ([decimal]$sumDon -eq [decimal]$sumAlloc) -and ([decimal]$raisedDb -eq 1000.50))
+  Step 'two audit rows donation.success' ((Psql "select count(*) from audit_logs where action='donation.success' and entity_id in ('$d1','$d2')") -eq '2')
+
+  # monthly gift
+  $r = Http 'POST' "$api1/subscriptions" (Auth $donorToken) @{ campaign_id = $campaignId; amount = '300' }
+  Step 'start a monthly gift -> 201 with its first payment' (($r.Status -eq 201) -and ((Json $r).data.subscription.status -eq 'active') -and ((Json $r).data.donation.type -eq 'recurring')) $r.Body
+  $subId = (Json $r).data.subscription.id
+  $r = Http 'POST' "$api1/subscriptions/$subId/cancel" (Auth $donorToken)
+  Step 'cancel the monthly gift' (($r.Status -eq 200) -and ((Json $r).data.status -eq 'cancelled'))
+
+  # emails are really sent through SMTP by the background worker
+  $mailOk = $false
+  for ($i = 0; $i -lt 20; $i++) {
+    if (Test-Path $mailFile) {
+      $mail = Get-Content $mailFile -Raw
+      if (($mail -match [regex]::Escape($receipt1)) -and ($mail -match 'is now a verified NGO' -or $mail -match 'verified=?20NGO|verified NGO')) { $mailOk = $true; break }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  Step 'the receipt email and the NGO-approved email arrived at the SMTP server' $mailOk
+  $mail = Get-Content $mailFile -Raw
+  Step 'receipt mail has the donor address, amount and a multipart body' (($mail -match [regex]::Escape($donorEmail)) -and ($mail -match 'multipart/alternative') -and ($mail -match '750.00'))
+  Step 'sent rows are marked sent in the outbox' ([int](Psql "select count(*) from email_outbox where status='sent'") -ge 2)
+
+  # refund
+  $r = Http 'POST' "$api1/admin/donations/$d1/refund" (Auth $donorToken) @{ reason = 'no' }
+  Step 'a donor cannot refund -> 403' ($r.Status -eq 403)
+  $r = Http 'POST' "$api1/admin/donations/$d1/refund" (Auth $adminToken) @{ reason = '' }
+  Step 'refund without a reason -> 422' ($r.Status -eq 422)
+  $r = Http 'POST' "$api1/admin/donations/$d1/refund" (Auth $adminToken) @{ reason = 'Donor requested a refund' }
+  Step 'admin refunds the first donation -> refunded, allocations reversed' (($r.Status -eq 200) -and ((Json $r).data.status -eq 'refunded') -and ((Json $r).data.allocations[0].status -eq 'reversed')) $r.Body
+  Step 'raised amount went down by the refund (250.50 left)' ((Raised) -eq '250.50')
+  $r = Http 'POST' "$api1/admin/donations/$d1/refund" (Auth $adminToken) @{ reason = 'again' }
+  Step 'refunding twice -> 409' ($r.Status -eq 409)
+  Step 'the refund is in the audit trail' ((Psql "select count(*) from audit_logs where action='donation.refund' and entity_id='$d1'") -eq '1')
+
+  # a closed campaign refuses donations
+  Psql "update campaigns set status='closed', closed_at=now() where id='$campaignId'" | Out-Null
+  $r = Http 'POST' "$api1/campaigns/$campaignId/donate" (Auth $donorToken) @{ amount = '500' }
+  Step 'donating to a closed campaign -> 409' ($r.Status -eq 409)
+  Psql "update campaigns set status='active', closed_at=null where id='$campaignId'" | Out-Null
+
+  Write-Host '--- Phase 4 through the Vite proxy'
+  $r = Http 'GET' "$webBase/api/v1/campaigns/$campaignId"
+  Step 'campaign page data through the proxy shows the new total' ((Json $r).data.raised_amount -eq '250.50')
+  foreach ($route in '/donations', "/pay/$d2") {
+    $r = Http 'GET' "$webBase$route"
+    Step "SPA route $route serves the app shell" (($r.Status -eq 200) -and ($r.Body -match 'id="root"'))
+  }
+  foreach ($file in 'views/components/campaign/DonateWidget.jsx', 'views/components/donation/CheckoutDialog.jsx', 'views/pages/donor/MyDonationsPage.jsx', 'views/pages/donor/PayPage.jsx') {
+    $r = Http 'GET' "$webBase/src/$file"
+    Step "page module compiles: $file" ($r.Status -eq 200)
+  }
   Write-Host '--- audit trail and logs'
   $audit = (& "$script:PgBin\psql.exe" -h 127.0.0.1 -p $script:PgPort -U postgres -d trustngo -At -X -c "select string_agg(distinct action, ',' order by action) from audit_logs where entity_id in ('$ngoId','$campaignId')").Trim()
   Step "audit rows exist for the flow ($audit)" (($audit -match 'ngo.approve') -and ($audit -match 'ngo.create') -and ($audit -match 'campaign.publish') -and ($audit -match 'ngo.document_upload'))

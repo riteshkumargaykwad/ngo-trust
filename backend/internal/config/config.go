@@ -44,6 +44,25 @@ type Config struct {
 	SeedAdminEmail    string
 	SeedAdminPassword string
 	SeedAdminName     string
+
+	// Payments (Phase 4). PAYMENT_PROVIDER=mock needs no account; razorpay uses test-mode keys.
+	PaymentProvider    string // mock | razorpay
+	RazorpayKeyID      string
+	RazorpayKeySecret  string
+	RazorpayWebhookKey string
+	MockPaymentSecret  string // signs mock payments; random per process when empty
+	AllowMockPayments  bool   // lets production run the mock provider (demos only)
+
+	// Email delivery (Phase 4). An empty SMTPHost disables the outbox worker (rows stay queued).
+	SMTPHost      string
+	SMTPPort      int
+	SMTPUser      string
+	SMTPPass      string
+	SMTPFrom      string
+	EmailInterval time.Duration // how often the outbox worker polls
+
+	// Recurring gifts (Phase 4).
+	RecurringInterval time.Duration // how often due subscriptions are processed
 }
 
 // Load reads configuration from the environment, applies defaults and validates it.
@@ -79,6 +98,22 @@ func Load() (*Config, error) {
 		SeedAdminEmail:    strings.TrimSpace(os.Getenv("SEED_ADMIN_EMAIL")),
 		SeedAdminPassword: os.Getenv("SEED_ADMIN_PASSWORD"),
 		SeedAdminName:     getEnv("SEED_ADMIN_NAME", "Platform Admin"),
+
+		PaymentProvider:    strings.ToLower(getEnv("PAYMENT_PROVIDER", "mock")),
+		RazorpayKeyID:      os.Getenv("RAZORPAY_KEY_ID"),
+		RazorpayKeySecret:  os.Getenv("RAZORPAY_KEY_SECRET"),
+		RazorpayWebhookKey: os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+		MockPaymentSecret:  os.Getenv("MOCK_PAYMENT_SECRET"),
+		AllowMockPayments:  getBool("ALLOW_MOCK_PAYMENTS", false),
+
+		SMTPHost:      strings.TrimSpace(os.Getenv("SMTP_HOST")),
+		SMTPPort:      getInt("SMTP_PORT", 587),
+		SMTPUser:      os.Getenv("SMTP_USER"),
+		SMTPPass:      os.Getenv("SMTP_PASS"),
+		SMTPFrom:      getEnv("SMTP_FROM", "Trust-NGO <no-reply@trust-ngo.local>"),
+		EmailInterval: getDuration("EMAIL_WORKER_INTERVAL", 10*time.Second),
+
+		RecurringInterval: getDuration("RECURRING_JOB_INTERVAL", time.Hour),
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -117,6 +152,21 @@ func (c *Config) Validate() error {
 	}
 	if (c.SeedAdminEmail == "") != (c.SeedAdminPassword == "") {
 		problems = append(problems, "SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be set together")
+	}
+	switch c.PaymentProvider {
+	case "mock":
+		if c.Env == "production" && !c.AllowMockPayments {
+			problems = append(problems, "PAYMENT_PROVIDER=mock is not allowed in production (set ALLOW_MOCK_PAYMENTS=true for a demo)")
+		}
+	case "razorpay":
+		if c.RazorpayKeyID == "" || c.RazorpayKeySecret == "" || c.RazorpayWebhookKey == "" {
+			problems = append(problems, "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are required when PAYMENT_PROVIDER=razorpay")
+		}
+	default:
+		problems = append(problems, fmt.Sprintf("PAYMENT_PROVIDER must be mock or razorpay (got %q)", c.PaymentProvider))
+	}
+	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
+		problems = append(problems, "SMTP_PORT must be between 1 and 65535")
 	}
 	if c.Env == "production" {
 		for _, o := range c.AllowedOrigins {

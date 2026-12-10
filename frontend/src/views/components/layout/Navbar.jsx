@@ -18,6 +18,7 @@ export default function Navbar() {
 
   const links = [{ to: '/', label: 'Campaigns', end: true }]
   if (isAuthenticated) links.push({ to: homePathForRole(user.role) === '/' ? '/account' : homePathForRole(user.role), label: user.role === 'donor' ? 'My account' : 'Dashboard' })
+  if (user?.role === 'donor') links.push({ to: '/donations', label: 'My donations' })
   links.push({ to: '/design', label: 'Design system' })
 
   async function onLogout() {

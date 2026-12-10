@@ -41,6 +41,8 @@ PLANNED = [
     ("post", "/campaigns/{id}/donate"), ("post", "/payments/verify"), ("post", "/payments/webhook"),
     ("get", "/me/donations"), ("get", "/donations/{id}/receipt"), ("post", "/subscriptions"),
     ("post", "/admin/donations/{id}/refund"),
+# Added in Phase 4: resume/read one donation, mock checkout, list and cancel monthly gifts
+("get", "/donations/{id}"), ("post", "/payments/mock/pay"), ("get", "/subscriptions"), ("post", "/subscriptions/{id}/cancel"),
     # Milestones, expenses, evidence
     ("post", "/campaigns/{id}/milestones"), ("get", "/campaigns/{id}/milestones"), ("patch", "/milestones/{id}"),
     ("post", "/milestones/{id}/submit"), ("post", "/milestones/{id}/expenses"), ("get", "/milestones/{id}/expenses"),

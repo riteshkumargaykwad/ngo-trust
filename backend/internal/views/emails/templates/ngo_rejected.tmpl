@@ -1,0 +1,17 @@
+--- subject ---
+Your NGO registration needs changes
+--- html ---
+<h2 style="margin:0 0 12px;font-size:20px">Hello {{.name}},</h2>
+<p>We could not verify your NGO yet. The reviewer wrote:</p>
+<blockquote style="margin:12px 0;padding:8px 16px;border-left:4px solid #D97706;background:#F8FAFC">{{.reason}}</blockquote>
+<p>Please fix the points above and submit your documents again.</p>
+<p><a href="{{.dashboard_url}}" style="display:inline-block;background:#0F766E;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px">Update my registration</a></p>
+--- text ---
+Hello {{.name}},
+
+We could not verify your NGO yet. The reviewer wrote:
+
+  {{.reason}}
+
+Please fix the points above and submit your documents again:
+{{.dashboard_url}}
